@@ -1,0 +1,337 @@
+"use node";
+
+import { action } from "./_generated/server";
+import { v } from "convex/values";
+import { getAuthUserId } from "@convex-dev/auth/server";
+import { internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
+import {
+  getModelBySlug,
+  type ModelCapability,
+} from "../lib/models";
+
+// ---------------------------------------------------------------------------
+// OpenRouter bridge for NovaNexus V2.26.
+// One action handles text, code, websites, vision and the media-planning
+// capabilities (image/video/audio prompt design + file creation).
+// Messages persist via internal mutations in chatInternal.ts.
+// ---------------------------------------------------------------------------
+
+const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
+
+const SYSTEM_BASE = [
+  "You are NovaNexus V2.26, an advanced multi-model AI workspace built on OpenRouter.",
+  "You can write and discuss anything: text, ideas, code, websites, documents, audio concepts and media prompts.",
+  "Be helpful, precise and conversational. Format answers in clean Markdown (headings, lists, tables, fenced code blocks with language tags).",
+  "When the user asks for a file, code or a website, produce complete, working content inside fenced code blocks and keep prose brief.",
+].join("\n");
+
+const CAPABILITY_INSTRUCTIONS: Record<ModelCapability, string> = {
+  text: "Focus on high-quality written content and clear explanations.",
+  code: "The user selected your coding profile: give production-quality, complete, runnable code with brief explanations.",
+  web: "The user is building a website: return one complete, self-contained HTML file (inline CSS/JS, Tailwind CDN allowed) that runs when saved and opened in a browser.",
+  reasoning: "Think through the problem step by step, then give a clear, structured final answer.",
+  vision: "Analyze attached images carefully and answer precisely about them.",
+  image: "You are an image-generation assistant. Treat the user's message as an image prompt. Reply with ONLY a comma-separated list of 8-14 vivid English keywords describing subject, style, lighting, mood, camera and quality. No prose, no quotes, no explanation.",
+  video: "You are a video-prompt assistant. Treat the user's message as a video concept. Reply with ONLY a compact, comma-separated list of vivid English keywords and phrases describing scene, motion, camera movement, style, mood and lighting. No prose.",
+  audio: "You are an audio-design assistant. Treat the user's message as an audio/music brief. Reply with ONLY a comma-separated list of English keywords describing genre, instruments, tempo, mood, structure and mix. No prose.",
+  files: 'You are a file-creation assistant. Reply with ONLY minified JSON (no markdown fences) of shape {"file":{"name":"<filename with extension>","content":"<full file content>"}}. Keep the full file content as a single JSON string.',
+};
+
+interface ORContentPart {
+  type: string;
+  text?: string;
+  image_url?: { url: string };
+}
+
+interface ORMessage {
+  role: string;
+  content: string | ORContentPart[];
+}
+
+function buildMessages(
+  history: { role: string; content: string }[],
+  capability: ModelCapability,
+  imageDataUrl?: string,
+): ORMessage[] {
+  const msgs: ORMessage[] = [
+    {
+      role: "system",
+      content: SYSTEM_BASE + "\n\n" + CAPABILITY_INSTRUCTIONS[capability],
+    },
+  ];
+
+  const planner = capability === "image" || capability === "video" || capability === "audio";
+  if (planner) {
+    const last = history[history.length - 1]?.content ?? "Generate";
+    msgs.push({
+      role: "user",
+      content: imageDataUrl
+        ? [
+            { type: "text", text: last },
+            { type: "image_url", image_url: { url: imageDataUrl } },
+          ]
+        : last,
+    });
+    return msgs;
+  }
+
+  for (const m of history) {
+    if (m.role === "user" && imageDataUrl) {
+      msgs.push({
+        role: "user",
+        content: [
+          { type: "text", text: m.content },
+          { type: "image_url", image_url: { url: imageDataUrl } },
+        ],
+      });
+      imageDataUrl = undefined; // attach only once
+    } else {
+      msgs.push({ role: m.role, content: m.content });
+    }
+  }
+  return msgs;
+}
+
+function extractFileSpec(content: string): { name: string; content: string } | null {
+  try {
+    let text = content.trim();
+    const fence = text.match(/```(?:json)?\s*([\s\S]*?)```/);
+    if (fence) text = fence[1].trim();
+    const start = text.indexOf("{");
+    const end = text.lastIndexOf("}");
+    if (start === -1 || end === -1) return null;
+    const obj = JSON.parse(text.slice(start, end + 1)) as {
+      file?: { name?: string; content?: string };
+    };
+    if (obj?.file?.name && typeof obj.file.content === "string") {
+      return { name: obj.file.name, content: obj.file.content };
+    }
+  } catch {
+    // fall through
+  }
+  return null;
+}
+
+function guessLanguage(name: string): string {
+  const ext = name.split(".").pop()?.toLowerCase() ?? "";
+  const map: Record<string, string> = {
+    ts: "typescript", tsx: "tsx", js: "javascript", jsx: "jsx",
+    py: "python", rb: "ruby", go: "go", rs: "rust", java: "java",
+    json: "json", md: "markdown", css: "css", html: "html",
+    yml: "yaml", yaml: "yaml", sh: "bash", sql: "sql", txt: "text",
+  };
+  return map[ext] ?? "text";
+}
+
+function extractFirstCodeBlock(text: string): { lang: string; code: string } | null {
+  const m = text.match(/```(\w*)\n([\s\S]*?)```/);
+  return m ? { lang: m[1], code: m[2] } : null;
+}
+
+function extractCode(text: string, lang: string): string | null {
+  const re = /```(\w*)\n([\s\S]*?)```/g;
+  let best: { lang: string; code: string } | null = null;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text))) {
+    if (m[1].toLowerCase() === lang) return m[2].trim();
+    if (!best || m[2].length > best.code.length) {
+      best = { lang: m[1], code: m[2] };
+    }
+  }
+  return best && best.lang === "" ? best.code.trim() : null;
+}
+
+async function callOpenRouter(
+  model: string,
+  messages: ORMessage[],
+  opts: { maxTokens?: number; temperature?: number } = {},
+): Promise<string> {
+  const apiKey = process.env.OPENROUTER_API_KEY;
+  if (!apiKey) {
+    throw new Error(
+      "OPENROUTER_API_KEY is not set. Add your OpenRouter key in the project's Keys panel, then try again.",
+    );
+  }
+
+  const res = await fetch(OPENROUTER_URL, {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + apiKey,
+      "Content-Type": "application/json",
+      "HTTP-Referer": "https://novanexus.app",
+      "X-Title": "NovaNexus V2.26",
+    },
+    body: JSON.stringify({
+      model,
+      messages,
+      max_tokens: opts.maxTokens ?? 2048,
+      temperature: opts.temperature ?? 0.7,
+    }),
+  });
+
+  const data = (await res.json().catch(() => null)) as
+    | {
+        choices?: { message?: { content?: string } }[];
+        error?: { message?: string };
+      }
+    | null;
+
+  if (!res.ok || !data) {
+    throw new Error(
+      data?.error?.message ?? "OpenRouter request failed (" + res.status + ")",
+    );
+  }
+  const content = data.choices?.[0]?.message?.content;
+  if (!content) throw new Error("Model returned an empty response.");
+  return content;
+}
+
+export const send = action({
+  args: {
+    conversationId: v.id("conversations"),
+    message: v.string(),
+    modelSlug: v.string(),
+    capability: v.string(),
+    imageDataUrl: v.optional(v.string()),
+  },
+  handler: async (ctx, args): Promise<void> => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error("Not signed in");
+
+    const model = getModelBySlug(args.modelSlug);
+    const capability = (
+      model && model.capabilities.includes(args.capability as ModelCapability)
+        ? args.capability
+        : model
+          ? model.capabilities[0]
+          : "text"
+    ) as ModelCapability;
+
+    // Auto-title from the first user message
+    const conv = await ctx.runQuery(internal.chatInternal.getConversation, {
+      id: args.conversationId,
+    });
+    if (conv && (conv.title === "New chat" || !conv.title)) {
+      const t =
+        args.message.trim().slice(0, 48) +
+        (args.message.trim().length > 48 ? "…" : "");
+      await ctx.runMutation(internal.chatInternal.touchConversation, {
+        id: args.conversationId,
+        title: t || "New chat",
+        modelSlug: args.modelSlug,
+      });
+    } else {
+      await ctx.runMutation(internal.chatInternal.touchConversation, {
+        id: args.conversationId,
+        modelSlug: args.modelSlug,
+      });
+    }
+
+    // Persist the user message
+    await ctx.runMutation(internal.chatInternal.insertMessage, {
+      conversationId: args.conversationId,
+      role: "user",
+      content: args.message,
+    });
+
+    // Working placeholder the UI can render immediately
+    const pendingId: Id<"messages"> = await ctx.runMutation(
+      internal.chatInternal.insertMessage,
+      {
+        conversationId: args.conversationId,
+        role: "assistant",
+        content: "",
+        pending: true,
+        capability,
+        modelSlug: args.modelSlug,
+      },
+    );
+
+    // Build context: last 16 messages
+    const convMsgs = await ctx.runQuery(internal.chatInternal.listAllMessages, {
+      conversationId: args.conversationId,
+    });
+    const history = convMsgs
+      .filter((m) => m._id !== pendingId && !m.pending && !m.isError)
+      .slice(-16)
+      .map((m) => ({ role: m.role, content: m.content }));
+
+    try {
+      const reply = await callOpenRouter(
+        args.modelSlug,
+        buildMessages(history, capability, args.imageDataUrl),
+        {
+          maxTokens: model?.maxTokens ?? 2048,
+          temperature: model?.temperature ?? 0.7,
+        },
+      );
+
+      let finalContent = reply;
+      let artifactName: string | undefined;
+      let artifactLanguage: string | undefined;
+      let savedFileId: string | undefined;
+
+      if (capability === "files") {
+        const spec = extractFileSpec(reply);
+        if (spec) {
+          artifactName = spec.name;
+          finalContent =
+            "**File created:** `" +
+            spec.name +
+            "`\n\nPreview:\n\n```" +
+            guessLanguage(spec.name) +
+            "\n" +
+            spec.content.slice(0, 4000) +
+            (spec.content.length > 4000 ? "\n… (truncated preview)" : "") +
+            "\n```";
+          savedFileId = await ctx.runMutation(
+            internal.chatInternal.saveGeneratedFile,
+            {
+              name: spec.name,
+              content: spec.content,
+              conversationId: args.conversationId,
+            },
+          );
+        }
+      } else if (capability === "web") {
+        const html = extractCode(reply, "html");
+        if (html) {
+          artifactName = "website.html";
+          artifactLanguage = "html";
+          savedFileId = await ctx.runMutation(
+            internal.chatInternal.saveGeneratedFile,
+            {
+              name: "website.html",
+              content: html,
+              conversationId: args.conversationId,
+            },
+          );
+        }
+      } else if (capability === "code") {
+        const firstBlock = extractFirstCodeBlock(reply);
+        if (firstBlock) artifactLanguage = firstBlock.lang || undefined;
+      }
+
+      await ctx.runMutation(internal.chatInternal.finalizeMessage, {
+        pendingId,
+        content: finalContent,
+        artifactName,
+        artifactLanguage,
+      });
+
+      if (savedFileId) {
+        await ctx.runMutation(internal.chatInternal.touchConversation, {
+          id: args.conversationId,
+        });
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Unknown model error";
+      await ctx.runMutation(internal.chatInternal.finalizeMessage, {
+        pendingId,
+        content: "**Model error** — " + message,
+        isError: true,
+      });
+    }
+  },
+});
