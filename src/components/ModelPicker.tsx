@@ -54,12 +54,12 @@ function ModelRow({
           </span>
         </div>
         <p className="truncate text-xs text-muted-foreground">{model.task}</p>
-        <div className="mt-1 flex flex-wrap gap-1">
+        <div className="mt-1 flex flex-nowrap gap-1 overflow-hidden">
           {model.capabilities.slice(0, 3).map((c) => (
             <Badge
               key={c}
               variant="secondary"
-              className="h-4 px-1.5 text-[9px] font-medium uppercase tracking-wide"
+              className="h-4 shrink-0 px-1.5 text-[9px] font-medium uppercase tracking-wide"
             >
               {CAPABILITY_META[c].label}
             </Badge>
@@ -106,14 +106,14 @@ export function ModelPicker({
           className="h-9 gap-2 rounded-full border border-border/70 bg-background px-3 font-medium shadow-bubble"
         >
           <span className="size-2 rounded-full bg-gradient-to-br from-primary to-sky-400" />
-          <span className="max-w-40 truncate">{current.name}</span>
+          <span className="max-w-28 truncate sm:max-w-40">{current.name}</span>
           <span className="hidden text-xs text-muted-foreground sm:inline">
             · {CAPABILITY_META[current.capabilities[0]].label}
           </span>
           <ChevronsUpDown className="size-3.5 text-muted-foreground" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-96 p-0 shadow-pop">
+      <PopoverContent align="start" className="w-[min(24rem,calc(100vw-1.5rem))] p-0 shadow-pop">
         <div className="border-b p-3">
           <div className="relative">
             <Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
@@ -121,7 +121,7 @@ export function ModelPicker({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={`Search ${MODEL_CATALOG.length} models, vendors & tasks…`}
-              className="pl-9"
+              className="pl-9 text-base sm:text-sm"
             />
           </div>
         </div>

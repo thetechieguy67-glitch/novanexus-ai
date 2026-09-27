@@ -7,6 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { ModelPicker } from "@/components/ModelPicker";
 import { MessageBubble } from "@/components/MessageBubble";
 import { WorkspaceFiles } from "@/components/WorkspaceFiles";
@@ -32,6 +33,7 @@ import {
   Globe,
   Image as ImageIcon,
   LogOut,
+  Menu,
   MessageSquare,
   PanelLeftClose,
   PanelLeftOpen,
@@ -72,6 +74,8 @@ export default function Workspace() {
   const navigate = useNavigate();
 
   const [collapsed, setCollapsed] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [filesOpen, setFilesOpen] = useState(false);
   const [activeId, setActiveId] = useState<Id<"conversations"> | null>(null);
   const [input, setInput] = useState("");
   const [modelSlug, setModelSlug] = useState(DEFAULT_MODEL_SLUG);
@@ -150,7 +154,8 @@ export default function Workspace() {
   };
 
   return (
-    <div className="flex h-screen overflow-hidden bg-background text-foreground">
+    <div className="flex h-dvh overflow-hidden bg-background text-foreground">
+      {/* Desktop sidebar */}
       <SidebarContent
         collapsed={collapsed}
         setCollapsed={setCollapsed}
@@ -175,13 +180,77 @@ export default function Workspace() {
         onSignOut={handleSignOut}
       />
 
+      {/* Mobile conversations drawer */}
+      <Sheet open={sidebarOpen} onOpenChange={setSidebarOpen}>
+        <SheetContent side="left" className="w-[84vw] max-w-80 gap-0 p-0">
+          <SheetTitle className="sr-only">Conversations</SheetTitle>
+          <SheetDescription className="sr-only">Your NovaNexus chat history</SheetDescription>
+          <SidebarContent
+            collapsed={false}
+            setCollapsed={setCollapsed}
+            conversations={visibleConversations}
+            activeId={activeId}
+            onSelect={(id) => {
+              setActiveId(id);
+              setSidebarOpen(false);
+            }}
+            onCreate={async () => {
+              const id = await createConversation({ modelSlug });
+              setActiveId(id);
+              setSidebarOpen(false);
+            }}
+            onDelete={async (id) => {
+              await removeConversation({ id });
+              if (activeId === id) setActiveId(null);
+            }}
+            onPin={(id) => void togglePin({ id })}
+            onRename={async (id, title) => {
+              await renameConversation({ id, title });
+            }}
+            search={search}
+            setSearch={setSearch}
+            user={user ?? null}
+            onSignOut={handleSignOut}
+            inSheet
+          />
+        </SheetContent>
+      </Sheet>
+
+      {/* Mobile workspace files drawer */}
+      <Sheet open={filesOpen} onOpenChange={setFilesOpen}>
+        <SheetContent side="right" className="flex w-[88vw] max-w-sm flex-col gap-0 p-0">
+          <SheetTitle className="sr-only">Workspace files</SheetTitle>
+          <SheetDescription className="sr-only">Files NovaNexus created for you</SheetDescription>
+          <div className="flex h-14 shrink-0 items-center gap-2 border-b pr-12 pl-4">
+            <FolderOpen className="size-4 text-primary" />
+            <h2 className="text-sm font-semibold">Workspace files</h2>
+            <Badge variant="secondary" className="ml-auto rounded-full">
+              {files?.length ?? 0}
+            </Badge>
+          </div>
+          <WorkspaceFiles
+            files={files ?? []}
+            onDelete={(id) => void deleteFile({ id })}
+            activeConversationId={activeId ?? undefined}
+          />
+        </SheetContent>
+      </Sheet>
+
       <div className="flex min-w-0 flex-1 flex-col">
         {/* ------------------------------------------------ Header */}
         <header className="flex h-14 shrink-0 items-center gap-2 border-b bg-background/80 px-3 backdrop-blur">
           <Button
             variant="ghost"
             size="icon"
-            className="size-8"
+            className="size-8 md:hidden"
+            onClick={() => setSidebarOpen(true)}
+          >
+            <Menu className="size-4" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="hidden size-8 md:inline-flex"
             onClick={() => setCollapsed((c) => !c)}
           >
             {collapsed ? (
@@ -204,13 +273,13 @@ export default function Workspace() {
                   const Icon = CAP_ICONS[capability];
                   return <Icon className="size-3.5 text-primary" />;
                 })()}
-                <span className="text-sm font-medium">
+                <span className="hidden text-sm font-medium min-[420px]:inline">
                   {CAPABILITY_META[capability].label}
                 </span>
                 <ChevronsUpDown className="size-3.5 text-muted-foreground" />
               </Button>
             </PopoverTrigger>
-            <PopoverContent align="start" className="w-72 p-2 shadow-pop">
+            <PopoverContent align="start" className="w-[min(18rem,calc(100vw-1.5rem))] p-2 shadow-pop">
               {(Object.keys(CAPABILITY_META) as ModelCapability[]).map((cap) => {
                 const Icon = CAP_ICONS[cap];
                 const active = cap === capability;
@@ -237,6 +306,14 @@ export default function Workspace() {
             </PopoverContent>
           </Popover>
 
+          <Button
+            variant="ghost"
+            size="icon"
+            className="ml-auto size-8 lg:hidden"
+            onClick={() => setFilesOpen(true)}
+          >
+            <FolderOpen className="size-4" />
+          </Button>
           <Badge
             variant="secondary"
             className="ml-auto hidden h-6 rounded-full px-2.5 text-[11px] font-medium lg:flex"
@@ -249,7 +326,7 @@ export default function Workspace() {
         <div className="flex min-h-0 flex-1">
           <div className="flex min-w-0 flex-1 flex-col">
             <div className="min-h-0 flex-1 overflow-y-auto scrollbar-thin">
-              <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-6">
+              <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-3 py-5 sm:px-4 sm:py-6">
                 {!activeId || !messages || messages.length === 0 ? (
                   <WelcomeState
                     onPick={(t) => {
@@ -265,7 +342,7 @@ export default function Workspace() {
             </div>
 
             {/* Composer */}
-            <div className="shrink-0 border-t bg-background/70 px-4 pb-4 pt-3 backdrop-blur">
+            <div className="shrink-0 border-t bg-background/70 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur sm:px-4 sm:pb-4">
               <div className="mx-auto w-full max-w-3xl">
                 <div className="rounded-2xl border bg-card p-2 shadow-card transition-colors focus-within:border-primary/40">
                   <Textarea
@@ -291,11 +368,11 @@ export default function Workspace() {
                                 ? "Describe the file to create (include a filename)…"
                                 : "Message NovaNexus…"
                     }
-                    className="min-h-[52px] resize-none border-0 bg-transparent px-3 py-2 text-[0.925rem] shadow-none focus-visible:ring-0"
+                    className="min-h-[52px] resize-none border-0 bg-transparent px-3 py-2 text-base shadow-none focus-visible:ring-0 sm:text-[0.925rem]"
                     rows={2}
                   />
                   <div className="flex items-center justify-between px-1 pb-1">
-                    <p className="text-[11px] text-muted-foreground">
+                    <p className="hidden text-[11px] text-muted-foreground sm:block">
                       {capability === "image" || capability === "video"
                         ? "Runs a dedicated generation pipeline"
                         : "Enter to send · Shift+Enter for a new line"}
@@ -353,6 +430,7 @@ function SidebarContent(props: {
   setSearch: (s: string) => void;
   user: { name?: string; email?: string; image?: string } | null;
   onSignOut: () => void;
+  inSheet?: boolean;
 }) {
   const [editingId, setEditingId] = useState<Id<"conversations"> | null>(null);
   const [draft, setDraft] = useState("");
@@ -378,8 +456,18 @@ function SidebarContent(props: {
   }
 
   return (
-    <div className="flex h-full w-72 shrink-0 flex-col bg-sidebar">
-      <div className="flex h-14 shrink-0 items-center gap-2 border-b px-3">
+    <div
+      className={cn(
+        "h-full w-72 shrink-0 flex-col bg-sidebar",
+        props.inSheet ? "flex" : "hidden md:flex",
+      )}
+    >
+      <div
+        className={cn(
+          "flex h-14 shrink-0 items-center gap-2 border-b px-3",
+          props.inSheet && "pr-12",
+        )}
+      >
         <NovaMark />
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold leading-tight">NovaNexus</p>
@@ -410,7 +498,7 @@ function SidebarContent(props: {
             value={props.search}
             onChange={(e) => props.setSearch(e.target.value)}
             placeholder="Search chats"
-            className="h-9 w-full rounded-xl border bg-background pl-9 pr-3 text-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-primary/40"
+            className="h-9 w-full rounded-xl border bg-background pl-9 pr-3 text-base outline-none transition-colors placeholder:text-muted-foreground focus:border-primary/40 sm:text-sm"
           />
         </div>
       </div>
@@ -599,7 +687,7 @@ function WelcomeState({ onPick }: { onPick: (text: string) => void }) {
     { icon: ImageIcon, title: "Generate art", text: "A neon cyberpunk alley in the rain, cinematic lighting, ultra detailed" },
   ];
   return (
-    <div className="flex flex-col items-center pb-16 pt-10 text-center">
+    <div className="flex flex-col items-center pb-10 pt-6 text-center sm:pb-16 sm:pt-10">
       <div className="speaking-pulse flex size-14 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-sky-500 text-primary-foreground shadow-card">
         <NovaMarkSvg />
       </div>

@@ -79,7 +79,7 @@ export default function Landing() {
             V2.26
           </Badge>
           <nav className="ml-auto flex items-center gap-1.5">
-            <Button variant="ghost" asChild>
+            <Button variant="ghost" asChild className="hidden min-[420px]:inline-flex">
               <Link to={primaryHref}>{isAuthenticated ? "Workspace" : "Sign in"}</Link>
             </Button>
             <Button asChild>
@@ -105,7 +105,7 @@ export default function Landing() {
               <Sparkles className="size-3.5" />
               62 models · 9 capabilities · one workspace
             </Badge>
-            <h1 className="mx-auto max-w-3xl text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-6xl">
+            <h1 className="mx-auto max-w-3xl text-[2rem] font-extrabold leading-[1.12] tracking-tight sm:text-6xl">
               Meet <span className="text-gradient">NovaNexus V2.26</span>
               <br />
               the AI that does everything
@@ -240,7 +240,7 @@ export default function Landing() {
       <section className="px-4 pb-24">
         <motion.div
           {...fadeUp}
-          className="relative mx-auto max-w-5xl overflow-hidden rounded-3xl bg-[#0B0D14] px-6 py-16 text-center text-white shadow-card"
+          className="relative mx-auto max-w-5xl overflow-hidden rounded-3xl bg-[#0B0D14] px-4 py-16 text-center text-white shadow-card sm:px-6"
         >
           <div className="bg-aurora absolute inset-0 opacity-70" />
           <div className="relative">
