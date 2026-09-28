@@ -8,7 +8,7 @@ import {
 } from "@/components/ui/dialog";
 import { getModelBySlug } from "@/lib/models";
 import { useQuery } from "convex/react";
-import { api } from "../../convex/_generated/api";
+import { api } from "../convex/_generated/api";
 import {
   BarChart3,
   FileText,

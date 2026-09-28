@@ -11,6 +11,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/
 import { ModelPicker } from "@/components/ModelPicker";
 import { MessageBubble } from "@/components/MessageBubble";
 import { WorkspaceFiles } from "@/components/WorkspaceFiles";
+import { StatsDialog } from "@/components/StatsDialog";
 import { useAuth } from "@/hooks/use-auth";
 import { useMutation, useQuery, useAction } from "convex/react";
 import { api } from "../convex/_generated/api";
@@ -27,6 +28,7 @@ import {
   ChevronsUpDown,
   Clapperboard,
   Code2,
+  Download,
   Eye,
   FileText,
   FolderOpen,
@@ -35,6 +37,7 @@ import {
   LogOut,
   Menu,
   MessageSquare,
+  Moon,
   PanelLeftClose,
   PanelLeftOpen,
   Pin,
@@ -42,8 +45,10 @@ import {
   Search,
   Send,
   SquareArrowOutUpRight,
+  Sun,
   Trash2,
   Type,
+  Users,
   Volume2,
 } from "lucide-react";
 
@@ -81,6 +86,17 @@ export default function Workspace() {
   const [modelSlug, setModelSlug] = useState(DEFAULT_MODEL_SLUG);
   const [capability, setCapability] = useState<ModelCapability>("text");
   const [search, setSearch] = useState("");
+  const [statsOpen, setStatsOpen] = useState(false);
+  const [theme, setTheme] = useState<"light" | "dark">(() =>
+    typeof window !== "undefined" && localStorage.getItem("nova-theme") === "dark"
+      ? "dark"
+      : "light",
+  );
+
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", theme === "dark");
+    localStorage.setItem("nova-theme", theme);
+  }, [theme]);
 
   const conversations = useQuery(api.conversations.list, {});
   const messages = useQuery(
@@ -94,6 +110,13 @@ export default function Workspace() {
   const togglePin = useMutation(api.conversations.togglePin);
   const renameConversation = useMutation(api.conversations.rename);
   const deleteFile = useMutation(api.files.remove);
+  const upsertFile = useMutation(api.files.upsert);
+  const setFeedbackMut = useMutation(api.messages.setFeedback);
+  const truncateAfterMut = useMutation(api.messages.truncateAfter);
+  const searchResults = useQuery(
+    api.insights.globalSearch,
+    search.trim().length > 1 ? { q: search } : "skip",
+  );
   const sendChat = useAction(api.chat.send);
   const sendImage = useAction(api.media.generateImage);
   const sendVideo = useAction(api.media.generateVideo);
@@ -153,8 +176,86 @@ export default function Workspace() {
     navigate("/");
   };
 
+  const handleFeedback = (id: string, feedback: "up" | "down" | "none") => {
+    void setFeedbackMut({ id: id as Id<"messages">, feedback });
+  };
+
+  const handleRegenerate = async () => {
+    if (!activeId || !messages) return;
+    const lastUser = [...messages].reverse().find((m) => m.role === "user");
+    if (!lastUser) return;
+    const cap = (lastUser.capability as ModelCapability | undefined) ?? capability;
+    try {
+      await truncateAfterMut({ conversationId: activeId, afterId: lastUser._id });
+      if (cap === "image") {
+        await sendImage({ conversationId: activeId, message: lastUser.content, modelSlug });
+      } else if (cap === "video") {
+        await sendVideo({ conversationId: activeId, message: lastUser.content, modelSlug });
+      } else {
+        await sendChat({
+          conversationId: activeId,
+          message: lastUser.content,
+          modelSlug,
+          capability: cap,
+          resendOnly: true,
+        });
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Regenerate failed");
+    }
+  };
+
+  const handleSaveImage = (url: string) => {
+    void upsertFile({
+      name: `nova-image-${Date.now()}.png`,
+      content: url,
+      language: "image",
+      conversationId: activeId ?? undefined,
+    })
+      .then(() => toast.success("Image saved to workspace files"))
+      .catch(() => toast.error("Could not save image"));
+  };
+
+  const handleRenameFile = (id: Id<"workspaceFiles">, name: string) => {
+    const f = files?.find((x) => x._id === id);
+    if (!f) return;
+    void upsertFile({ id, name, content: f.content, language: f.language, conversationId: f.conversationId });
+  };
+
+  const handleExport = () => {
+    if (!messages?.length) return;
+    const conv = conversations?.find((c) => c._id === activeId);
+    const lines = [
+      `# ${conv?.title ?? "NovaNexus chat"}`,
+      `*Exported from NovaNexus V2.26 · ${new Date().toLocaleString()}*`,
+      ...messages.map((m) =>
+        m.role === "user"
+          ? `## 🧑 You\n\n${m.content}`
+          : `## 🤖 NovaNexus${m.modelSlug ? ` (${getModelBySlug(m.modelSlug)?.name ?? m.modelSlug})` : ""}\n\n${m.content}`,
+      ),
+    ];
+    const blob = new Blob([lines.join("\n\n---\n\n")], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${(conv?.title ?? "novanexus-chat").replace(/[^\w-]+/g, "-").slice(0, 40)}.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success("Chat exported as Markdown");
+  };
+
+  const lastAssistantId = useMemo(
+    () =>
+      [...(messages ?? [])]
+        .reverse()
+        .find((m) => m.role === "assistant" && !m.pending)?._id,
+    [messages],
+  );
+
   return (
-    <div className="flex h-dvh overflow-hidden bg-background text-foreground">
+    <>
+      <StatsDialog open={statsOpen} onOpenChange={setStatsOpen} />
+      <div className="flex h-dvh overflow-hidden bg-background text-foreground">
       {/* Desktop sidebar */}
       <SidebarContent
         collapsed={collapsed}
@@ -178,6 +279,10 @@ export default function Workspace() {
         setSearch={setSearch}
         user={user ?? null}
         onSignOut={handleSignOut}
+        onOpenStats={() => setStatsOpen(true)}
+        theme={theme}
+        onToggleTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
+        searchResults={searchResults}
       />
 
       {/* Mobile conversations drawer */}
@@ -211,6 +316,10 @@ export default function Workspace() {
             setSearch={setSearch}
             user={user ?? null}
             onSignOut={handleSignOut}
+            onOpenStats={() => setStatsOpen(true)}
+            theme={theme}
+            onToggleTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
+            searchResults={searchResults}
             inSheet
           />
         </SheetContent>
@@ -231,6 +340,7 @@ export default function Workspace() {
           <WorkspaceFiles
             files={files ?? []}
             onDelete={(id) => void deleteFile({ id })}
+            onRename={handleRenameFile}
             activeConversationId={activeId ?? undefined}
           />
         </SheetContent>
@@ -309,6 +419,16 @@ export default function Workspace() {
           <Button
             variant="ghost"
             size="icon"
+            className="hidden size-8 lg:inline-flex"
+            title="Export chat as Markdown"
+            disabled={!messages?.length}
+            onClick={handleExport}
+          >
+            <Download className="size-4" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
             className="ml-auto size-8 lg:hidden"
             onClick={() => setFilesOpen(true)}
           >
@@ -335,7 +455,16 @@ export default function Workspace() {
                     }}
                   />
                 ) : (
-                  messages.map((m) => <MessageBubble key={m._id} message={m} />)
+                  messages.map((m) => (
+                    <MessageBubble
+                      key={m._id}
+                      message={m}
+                      isLastAssistant={m._id === lastAssistantId}
+                      onFeedback={handleFeedback}
+                      onRegenerate={handleRegenerate}
+                      onSaveImage={handleSaveImage}
+                    />
+                  ))
                 )}
                 <div ref={bottomRef} />
               </div>
@@ -403,12 +532,14 @@ export default function Workspace() {
             <WorkspaceFiles
               files={files ?? []}
               onDelete={(id) => void deleteFile({ id })}
+              onRename={handleRenameFile}
               activeConversationId={activeId ?? undefined}
             />
           </aside>
         </div>
       </div>
     </div>
+    </>
   );
 }
 
@@ -430,6 +561,15 @@ function SidebarContent(props: {
   setSearch: (s: string) => void;
   user: { name?: string; email?: string; image?: string } | null;
   onSignOut: () => void;
+  onOpenStats: () => void;
+  theme: "light" | "dark";
+  onToggleTheme: () => void;
+  searchResults?:
+    | {
+        chats: { id: Id<"conversations">; title: string }[];
+        messages: { conversationId: Id<"conversations">; title: string; snippet: string }[];
+      }
+    | undefined;
   inSheet?: boolean;
 }) {
   const [editingId, setEditingId] = useState<Id<"conversations"> | null>(null);
@@ -475,7 +615,25 @@ function SidebarContent(props: {
             V2.26
           </p>
         </div>
-        <Button variant="ghost" size="icon" className="ml-auto size-8" onClick={props.onCreate}>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="ml-auto size-8"
+          title="Workspace insights"
+          onClick={props.onOpenStats}
+        >
+          <Users className="size-4" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-8"
+          title={props.theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+          onClick={props.onToggleTheme}
+        >
+          {props.theme === "dark" ? <Sun className="size-4" /> : <Moon className="size-4" />}
+        </Button>
+        <Button variant="ghost" size="icon" className="size-8" onClick={props.onCreate}>
           <Plus className="size-4" />
         </Button>
       </div>
@@ -497,10 +655,43 @@ function SidebarContent(props: {
           <input
             value={props.search}
             onChange={(e) => props.setSearch(e.target.value)}
-            placeholder="Search chats"
+            placeholder="Search chats & messages"
             className="h-9 w-full rounded-xl border bg-background pl-9 pr-3 text-base outline-none transition-colors placeholder:text-muted-foreground focus:border-primary/40 sm:text-sm"
           />
         </div>
+
+        {props.searchResults && (
+          <div className="mt-2 space-y-1">
+            <p className="px-1 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Deep results
+            </p>
+            {props.searchResults.chats.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => props.onSelect(c.id)}
+                className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-sidebar-accent"
+              >
+                <MessageSquare className="size-3.5 shrink-0 text-primary" />
+                <span className="truncate text-xs">{c.title}</span>
+              </button>
+            ))}
+            {props.searchResults.messages.map((h, i) => (
+              <button
+                key={h.conversationId + ":" + i}
+                type="button"
+                onClick={() => props.onSelect(h.conversationId)}
+                className="flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-sidebar-accent"
+              >
+                <Search className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+                <span className="min-w-0">
+                  <span className="block truncate text-xs font-medium">{h.title}</span>
+                  <span className="block truncate text-[11px] text-muted-foreground">{h.snippet}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       <ScrollArea className="min-h-0 flex-1">
