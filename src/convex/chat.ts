@@ -194,8 +194,10 @@ export const send = action({
     modelSlug: v.string(),
     capability: v.string(),
     imageDataUrl: v.optional(v.string()),
+    resendOnly: v.optional(v.boolean()),
   },
   handler: async (ctx, args): Promise<void> => {
+    const resend = args.resendOnly === true;
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new Error("Not signed in");
 
@@ -228,12 +230,14 @@ export const send = action({
       });
     }
 
-    // Persist the user message
-    await ctx.runMutation(internal.chatInternal.insertMessage, {
-      conversationId: args.conversationId,
-      role: "user",
-      content: args.message,
-    });
+    // Persist the user message (skipped when resending an existing one)
+    if (!resend) {
+      await ctx.runMutation(internal.chatInternal.insertMessage, {
+        conversationId: args.conversationId,
+        role: "user",
+        content: args.message,
+      });
+    }
 
     // Working placeholder the UI can render immediately
     const pendingId: Id<"messages"> = await ctx.runMutation(

@@ -8,8 +8,13 @@ import {
   AlertTriangle,
   Check,
   Copy,
+  Download,
   FileText,
+  FolderPlus,
+  RefreshCw,
   Sparkles,
+  ThumbsDown,
+  ThumbsUp,
   Volume2,
   VolumeX,
 } from "lucide-react";
@@ -24,10 +29,23 @@ export interface ChatMessage {
   artifactLanguage?: string;
   isError?: boolean;
   pending?: boolean;
+  feedback?: "up" | "down";
   _creationTime: number;
 }
 
-export function MessageBubble({ message }: { message: ChatMessage }) {
+export function MessageBubble({
+  message,
+  isLastAssistant,
+  onFeedback,
+  onRegenerate,
+  onSaveImage,
+}: {
+  message: ChatMessage;
+  isLastAssistant?: boolean;
+  onFeedback?: (id: string, feedback: "up" | "down" | "none") => void;
+  onRegenerate?: () => void;
+  onSaveImage?: (url: string) => void;
+}) {
   const [copied, setCopied] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const isUser = message.role === "user";
@@ -75,6 +93,13 @@ export function MessageBubble({ message }: { message: ChatMessage }) {
       </div>
     );
   }
+
+  const imageUrls =
+    message.artifactLanguage === "image"
+      ? [...message.content.matchAll(/!\[[^\]]*\]\((https?:\/\/[^)\s]+|data:image\/[a-z]+;base64,[A-Za-z0-9+/=]+)\)/g)].map(
+          (m) => m[1],
+        )
+      : [];
 
   return (
     <div className="animate-in-up flex gap-3">
@@ -142,10 +167,34 @@ export function MessageBubble({ message }: { message: ChatMessage }) {
           ) : (
             <Markdown content={message.content} />
           )}
+          {imageUrls.length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-2">
+              {imageUrls.map((url, i) => (
+                <div key={i} className="relative group/img">
+                  <img
+                    src={url}
+                    alt="Generated"
+                    className="max-h-72 rounded-xl border object-cover shadow-card"
+                  />
+                  {onSaveImage && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      className="absolute right-2 top-2 h-7 gap-1.5 rounded-full opacity-0 transition-opacity group-hover/img:opacity-100"
+                      onClick={() => onSaveImage(url)}
+                    >
+                      <FolderPlus className="size-3.5" />
+                      Save to files
+                    </Button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         {!message.pending && (
-          <div className="mt-1.5 flex items-center gap-1">
+          <div className="mt-1.5 flex flex-wrap items-center gap-1">
             <Button
               variant="ghost"
               size="sm"
@@ -168,6 +217,60 @@ export function MessageBubble({ message }: { message: ChatMessage }) {
               )}
               {speaking ? "Stop" : "Speak"}
             </Button>
+            {onFeedback && (
+              <>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className={cn(
+                    "h-7 w-7 rounded-lg p-0 text-muted-foreground hover:text-foreground",
+                    message.feedback === "up" && "text-primary",
+                  )}
+                  title="Good response"
+                  onClick={() => onFeedback(message._id, message.feedback === "up" ? "none" : "up")}
+                >
+                  <ThumbsUp className="size-3.5" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className={cn(
+                    "h-7 w-7 rounded-lg p-0 text-muted-foreground hover:text-foreground",
+                    message.feedback === "down" && "text-destructive",
+                  )}
+                  title="Bad response"
+                  onClick={() => onFeedback(message._id, message.feedback === "down" ? "none" : "down")}
+                >
+                  <ThumbsDown className="size-3.5" />
+                </Button>
+              </>
+            )}
+            {isLastAssistant && onRegenerate && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 gap-1.5 rounded-lg px-2 text-xs text-muted-foreground hover:text-foreground"
+                onClick={onRegenerate}
+              >
+                <RefreshCw className="size-3.5" />
+                Regenerate
+              </Button>
+            )}
+            {message.artifactLanguage === "video" && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 gap-1.5 rounded-lg px-2 text-xs text-muted-foreground hover:text-foreground"
+                onClick={() => {
+                  const prompt = message.content.replace(/^.*?>\s*/s, "").replace(/\*[^*]*\*\s*$/s, "").trim();
+                  navigator.clipboard.writeText(prompt).catch(() => {});
+                }}
+                title="Copy the cinematic prompt"
+              >
+                <Download className="size-3.5" />
+                Copy prompt
+              </Button>
+            )}
           </div>
         )}
       </div>

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Dialog,
@@ -9,15 +10,17 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { CAPABILITY_META } from "@/lib/models";
 import type { Id } from "@/convex/_generated/dataModel";
 import { cn } from "@/lib/utils";
 import {
+  Check,
   Download,
+  ExternalLink,
   FileCode2,
   FileText,
   Globe,
   Image as ImageIcon,
+  Pencil,
   Trash2,
 } from "lucide-react";
 
@@ -28,6 +31,14 @@ export interface WorkspaceFile {
   language?: string;
   conversationId?: Id<"conversations">;
   updatedAt: number;
+}
+
+function isImageFile(f: WorkspaceFile) {
+  return (
+    /\.(png|jpe?g|webp|gif|svg)$/i.test(f.name) ||
+    f.language === "image" ||
+    /^data:image\//.test(f.content)
+  );
 }
 
 function fileIcon(name: string) {
@@ -51,13 +62,46 @@ function download(file: WorkspaceFile) {
 export function WorkspaceFiles({
   files,
   onDelete,
+  onRename,
   activeConversationId,
 }: {
   files: WorkspaceFile[];
   onDelete: (id: Id<"workspaceFiles">) => void;
+  onRename?: (id: Id<"workspaceFiles">, name: string) => void;
   activeConversationId?: Id<"conversations">;
 }) {
   const [preview, setPreview] = useState<WorkspaceFile | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+
+  const openPreview = (f: WorkspaceFile) => {
+    setPreview(f);
+    setEditing(false);
+    setDraft(f.name);
+  };
+
+  const commitRename = () => {
+    const name = draft.trim();
+    if (preview && name && name !== preview.name && onRename) {
+      onRename(preview._id, name);
+      setPreview({ ...preview, name });
+    }
+    setEditing(false);
+  };
+
+  const openInTab = (f: WorkspaceFile) => {
+    if (isImageFile(f)) {
+      window.open(f.content, "_blank");
+      return;
+    }
+    const blob = new Blob([f.content], { type: "text/html" });
+    const url = URL.createObjectURL(blob);
+    window.open(url, "_blank");
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  };
+
+  const imgPreview = preview ? isImageFile(preview) : false;
+  const htmlPreview = preview ? preview.name.toLowerCase().endsWith(".html") : false;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -81,7 +125,7 @@ export function WorkspaceFiles({
               <button
                 key={f._id}
                 type="button"
-                onClick={() => setPreview(f)}
+                onClick={() => openPreview(f)}
                 className="group flex w-full items-center gap-2.5 rounded-xl border border-transparent px-2.5 py-2 text-left transition-colors hover:border-border hover:bg-accent"
               >
                 <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground group-hover:text-foreground">
@@ -112,10 +156,35 @@ export function WorkspaceFiles({
         <DialogContent className="flex max-h-[85vh] flex-col sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-base">
-              {preview && (() => { const Icon = fileIcon(preview.name); return <Icon className="size-4 text-primary" />; })()}
-              {preview?.name}
-              {preview?.language && (
+              {preview && (() => { const Icon = fileIcon(preview.name); return <Icon className="size-4 shrink-0 text-primary" />; })()}
+              {editing ? (
+                <Input
+                  autoFocus
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  onBlur={commitRename}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") commitRename();
+                    if (e.key === "Escape") setEditing(false);
+                  }}
+                  className="h-7 w-56 text-base"
+                />
+              ) : (
+                <span className="truncate">{preview?.name}</span>
+              )}
+              {preview?.language && !imgPreview && (
                 <Badge variant="secondary" className="text-[10px] uppercase">{preview.language}</Badge>
+              )}
+              {preview && onRename && !editing && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="size-7 shrink-0"
+                  title="Rename file"
+                  onClick={() => setEditing(true)}
+                >
+                  <Pencil className="size-3.5" />
+                </Button>
               )}
             </DialogTitle>
             <DialogDescription>
@@ -126,12 +195,36 @@ export function WorkspaceFiles({
           </DialogHeader>
           {preview && (
             <>
-              <ScrollArea className="min-h-0 flex-1 rounded-xl border bg-muted/40">
-                <pre className="whitespace-pre-wrap break-words p-4 font-mono text-xs leading-relaxed">
-                  {preview.content}
-                </pre>
-              </ScrollArea>
-              <div className="flex justify-end gap-2 pt-2">
+              {imgPreview ? (
+                <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-xl border bg-muted/40 p-3">
+                  <img
+                    src={preview.content}
+                    alt={preview.name}
+                    className="max-h-[50vh] max-w-full rounded-lg object-contain"
+                  />
+                </div>
+              ) : (
+                <ScrollArea className="min-h-0 flex-1 rounded-xl border bg-muted/40">
+                  {htmlPreview ? (
+                    <iframe
+                      title={preview.name}
+                      srcDoc={preview.content}
+                      sandbox="allow-scripts"
+                      className={cn("h-[50vh] w-full rounded-lg bg-white")}
+                    />
+                  ) : (
+                    <pre className="whitespace-pre-wrap break-words p-4 font-mono text-xs leading-relaxed">
+                      {preview.content}
+                    </pre>
+                  )}
+                </ScrollArea>
+              )}
+              <div className="flex flex-wrap justify-end gap-2 pt-2">
+                {(htmlPreview || imgPreview) && (
+                  <Button variant="outline" size="sm" className="gap-2" onClick={() => openInTab(preview)}>
+                    <ExternalLink className="size-3.5" /> Open in tab
+                  </Button>
+                )}
                 <Button
                   variant="outline"
                   size="sm"

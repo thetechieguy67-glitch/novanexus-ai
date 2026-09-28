@@ -55,6 +55,7 @@ const schema = defineSchema(
       artifactLanguage: v.optional(v.string()),
       isError: v.optional(v.boolean()),
       pending: v.optional(v.boolean()), // streaming/working placeholder
+      feedback: v.optional(v.union(v.literal("up"), v.literal("down"))), // 👍/👎 on assistant replies
       seq: v.optional(v.number()), // ordering within conversation
     })
       .index("by_conversation", ["conversationId"])

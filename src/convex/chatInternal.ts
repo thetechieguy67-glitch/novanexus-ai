@@ -119,6 +119,37 @@ export function guessLanguage(name: string): string {
   return map[ext] ?? "text";
 }
 
+export const resendUserMessage = internalMutation({
+  args: {
+    conversationId: v.id("conversations"),
+    userMessageId: v.id("messages"),
+  },
+  handler: async (ctx, { conversationId, userMessageId }) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error("Not signed in");
+    const conv = await ctx.db.get(conversationId);
+    if (!conv || conv.userId !== userId) throw new Error("Conversation not found");
+    const msg = await ctx.db.get(userMessageId);
+    if (!msg || msg.conversationId !== conversationId)
+      throw new Error("Message not found");
+    if (msg.role !== "user") throw new Error("Not a user message");
+
+    // Delete everything strictly AFTER the user message, and the message itself.
+    const msgs = await ctx.db
+      .query("messages")
+      .withIndex("by_conversation", (q) => q.eq("conversationId", conversationId))
+      .collect();
+    const cutoff = msg._creationTime;
+    for (const m of msgs) {
+      if (m._creationTime > cutoff) await ctx.db.delete(m._id);
+    }
+    await ctx.db.delete(userMessageId);
+
+    await ctx.db.patch(conversationId, { updatedAt: Date.now() });
+    return { content: msg.content };
+  },
+});
+
 export const listAllMessages = internalQuery({
   args: { conversationId: v.id("conversations") },
   handler: async (ctx, { conversationId }) => {
