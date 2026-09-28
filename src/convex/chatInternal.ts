@@ -43,6 +43,7 @@ export const finalizeMessage = internalMutation({
     isError: v.optional(v.boolean()),
     artifactName: v.optional(v.string()),
     artifactLanguage: v.optional(v.string()),
+    modelSlug: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     await ctx.db.patch(args.pendingId, {
@@ -51,6 +52,7 @@ export const finalizeMessage = internalMutation({
       isError: args.isError,
       artifactName: args.artifactName,
       artifactLanguage: artifactsafe(args.artifactLanguage),
+      ...(args.modelSlug ? { modelSlug: args.modelSlug } : {}),
     });
   },
 });

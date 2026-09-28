@@ -64,7 +64,7 @@ export const MODEL_CATALOG: NovaModel[] = [
   M("google/gemini-2.5-flash-lite", "Gemini 2.5 Flash Lite", "Google", "Cheapest Gemini", ["text"], { contextK: 1048 }),
   M("google/gemini-2.0-flash-001", "Gemini 2.0 Flash", "Google", "Real-time multimodal", ["text", "vision"], { contextK: 1048 }),
   M("google/gemma-3-27b-it", "Gemma 3 27B", "Google", "Open lightweight chat", ["text", "vision"], { contextK: 96 }),
-  M("google/gemini-2.5-flash-image-preview", "Gemini 2.5 Flash Image", "Google", "Native image generation", ["image"], { featured: true, contextK: 32 }),
+  M("google/gemini-2.5-flash-image", "Gemini 2.5 Flash Image", "Google", "Native image generation", ["image", "text"], { featured: true, contextK: 32, maxTokens: 2048 }),
 
   // --- xAI ---
   M("x-ai/grok-4", "Grok 4", "xAI", "Realtime-flavored reasoning", ["text", "reasoning", "code"], { contextK: 256 }),
@@ -135,7 +135,7 @@ export const MODEL_CATALOG: NovaModel[] = [
   M("aion-labs/aion-1.0-mini", "Aion 1.0 Mini", "Aion Labs", "Compact reasoning", ["text"], { contextK: 128 }),
   M("arcee-ai/afm-4.5b", "AFM 4.5B", "Arcee AI", "Tiny specialist", ["text"], { contextK: 64 }),
   M("openai/gpt-4o-audio-preview", "GPT-4o Audio", "OpenAI", "Audio-aware chat", ["audio", "text"], { contextK: 128 }),
-  M("google/gemini-2.0-flash-exp:free", "Gemini 2.0 Flash Exp", "Google", "Free multimodal standby", ["image", "text"], { contextK: 1048 }),
+  M("google/gemini-2.0-flash-exp:free", "Gemini 2.0 Flash Exp", "Google", "Free multimodal standby", ["vision", "text"], { contextK: 1048 }),
 ];
 
 export const FEATURED_SLUGS = MODEL_CATALOG.filter((m) => m.featured).map((m) => m.slug);

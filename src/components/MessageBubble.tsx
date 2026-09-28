@@ -101,6 +101,12 @@ export function MessageBubble({
         )
       : [];
 
+  // Images are rendered by the overlay below; keep prose (e.g. notes) only.
+  const bodyContent =
+    imageUrls.length > 0
+      ? message.content.replace(/!\[[^\]]*\]\([^)]*\)/g, "").trim()
+      : message.content;
+
   return (
     <div className="animate-in-up flex gap-3">
       <div
@@ -165,7 +171,7 @@ export function MessageBubble({
               </span>
             </div>
           ) : (
-            <Markdown content={message.content} />
+            <Markdown content={bodyContent} />
           )}
           {imageUrls.length > 0 && (
             <div className="mt-2 flex flex-wrap gap-2">

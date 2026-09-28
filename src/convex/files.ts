@@ -4,6 +4,8 @@ import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 
 const MAX_CONTENT = 60_000; // characters per file
+// Generated images are stored as data URLs and need far more room.
+const MAX_IMAGE_CHARS = 950_000;
 
 export const list = query({
   args: { conversationId: v.optional(v.id("conversations")) },
@@ -49,7 +51,8 @@ export const upsert = mutation({
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new Error("Not signed in");
     if (!args.name.trim()) throw new Error("File name is required");
-    const content = args.content.slice(0, MAX_CONTENT);
+    const cap = args.content.startsWith("data:image") ? MAX_IMAGE_CHARS : MAX_CONTENT;
+    const content = args.content.slice(0, cap);
     const language = args.language ?? extToLanguage(args.name);
 
     if (args.id) {
