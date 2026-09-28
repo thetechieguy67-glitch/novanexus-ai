@@ -159,7 +159,7 @@ async function callOpenRouter(
     headers: {
       Authorization: "Bearer " + apiKey,
       "Content-Type": "application/json",
-      "HTTP-Referer": "https://novanexus.app",
+      "HTTP-Referer": "https://novanexus.ai",
       "X-Title": "NovaNexus V2.26",
     },
     body: JSON.stringify({
