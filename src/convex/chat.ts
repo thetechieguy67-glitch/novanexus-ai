@@ -187,6 +187,56 @@ async function callOpenRouter(
   return content;
 }
 
+// ---------------------------------------------------------------------------
+// Requesty gateway (OpenAI-compatible) — automatic fallback used only when
+// OpenRouter fails and REQUESTY_API_KEY is set. Model slugs are shared with
+// OpenRouter; if Requesty doesn't know a slug we surface OpenRouter's error.
+// ---------------------------------------------------------------------------
+const REQUESTY_URL = "https://router.requesty.ai/v1/chat/completions";
+
+async function callRequesty(
+  model: string,
+  messages: ORMessage[],
+  opts: { maxTokens?: number; temperature?: number } = {},
+): Promise<string> {
+  const apiKey = process.env.REQUESTY_API_KEY;
+  if (!apiKey) {
+    throw new Error(
+      "REQUESTY_API_KEY is not set. Add your Requesty key in the project's Keys panel.",
+    );
+  }
+
+  const res = await fetch(REQUESTY_URL, {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + apiKey,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model,
+      messages,
+      max_tokens: opts.maxTokens ?? 2048,
+      temperature: opts.temperature ?? 0.7,
+    }),
+  });
+
+  const data = (await res.json().catch(() => null)) as
+    | {
+        choices?: { message?: { content?: string } }[];
+        error?: { message?: string };
+      }
+    | null;
+
+  if (!res.ok || !data) {
+    throw new Error(
+      data?.error?.message ?? "Requesty request failed (" + res.status + ")",
+    );
+  }
+  const content = data.choices?.[0]?.message?.content;
+  if (!content) throw new Error("Requesty returned an empty response.");
+  return content;
+}
+
 export const send = action({
   args: {
     conversationId: v.id("conversations"),
@@ -262,14 +312,23 @@ export const send = action({
       .map((m) => ({ role: m.role, content: m.content }));
 
     try {
-      const reply = await callOpenRouter(
-        args.modelSlug,
-        buildMessages(history, capability, args.imageDataUrl),
-        {
-          maxTokens: model?.maxTokens ?? 2048,
-          temperature: model?.temperature ?? 0.7,
-        },
-      );
+      const orMessages = buildMessages(history, capability, args.imageDataUrl);
+      const orOpts = {
+        maxTokens: model?.maxTokens ?? 2048,
+        temperature: model?.temperature ?? 0.7,
+      };
+      let reply: string;
+      try {
+        reply = await callOpenRouter(args.modelSlug, orMessages, orOpts);
+      } catch (orErr) {
+        // Automatic fallback: try the Requesty gateway, but surface the
+        // original OpenRouter error if that fails too.
+        try {
+          reply = await callRequesty(args.modelSlug, orMessages, orOpts);
+        } catch {
+          throw orErr;
+        }
+      }
 
       let finalContent = reply;
       let artifactName: string | undefined;

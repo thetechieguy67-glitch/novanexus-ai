@@ -226,23 +226,81 @@ function fitImages(urls: string[]): string[] {
   );
 }
 
+// NVIDIA NIM free-tier image fallback (FLUX.1-dev) — works without purchased
+// OpenRouter credits. Qwen-Image/Wan NIMs require interactive login
+// (isLoginRequired), FLUX is the hosted visual NIM that accepts a plain key.
+const NVIDIA_IMAGE_MODEL = "black-forest-labs/flux.1-dev";
+const NVIDIA_IMAGE_URL =
+  "https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux.1-dev";
+
+async function callNvidiaImage(prompt: string): Promise<string[]> {
+  const apiKey = process.env.QWEN_IMAGE_API_KEY;
+  if (!apiKey) {
+    throw new Error("QWEN_IMAGE_API_KEY (NVIDIA) is not set.");
+  }
+  const res = await fetch(NVIDIA_IMAGE_URL, {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + apiKey,
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify({
+      prompt,
+      width: 1024,
+      height: 1024,
+      steps: 5,
+      cfg_scale: 2.0,
+    }),
+  });
+  const data = (await res.json().catch(() => null)) as
+    | {
+        artifacts?: (string | { base64?: string; url?: string })[];
+        detail?: unknown;
+        error?: { message?: string };
+      }
+    | null;
+  if (!res.ok || !data) {
+    const detail = data
+      ? data.error?.message ?? (data.detail ? JSON.stringify(data.detail).slice(0, 200) : null)
+      : null;
+    throw new Error(detail ?? "NVIDIA image request failed (" + res.status + ")");
+  }
+  const out: string[] = [];
+  for (const a of data.artifacts ?? []) {
+    if (typeof a === "string") out.push("data:image/jpeg;base64," + a);
+    else if (a.base64) out.push("data:image/jpeg;base64," + a.base64);
+    else if (a.url) out.push(a.url);
+  }
+  if (out.length === 0) throw new Error("NVIDIA returned no image artifact.");
+  return out;
+}
+
 interface GeneratedImage {
   url: string;
-  via: "images-api" | "chat" | "fallback";
+  via: "images-api" | "chat" | "fallback" | "nvidia";
   model: string;
 }
 
 /**
- * Generate images: try the dedicated Image API, then chat-completions with
- * modalities, then the same chat path on a known image-capable model.
+ * Generate images through an ordered provider chain:
+ * 1. OpenRouter dedicated Image API (selected model)
+ * 2. OpenRouter chat-completions with modalities (selected model)
+ * 3. NVIDIA NIM FLUX.1-dev (free tier — works without OpenRouter credits)
+ * 4. OpenRouter fallback image model (Image API, then chat modalities)
+ * Every failure is collected and surfaced if the whole chain misses.
  */
 async function generateImageUrls(
   modelSlug: string,
   prompt: string,
 ): Promise<{ images: GeneratedImage[]; note?: string }> {
-  let apiError: string | undefined;
+  const errors: string[] = [];
+  const noteErr = (label: string, e: unknown) =>
+    errors.push(label + ": " + (e instanceof Error ? e.message : String(e)));
+
+  // 1. Dedicated Image API for the selected model.
   const imgs = await callImageApi(modelSlug, prompt).catch((e: unknown) => {
-    apiError = e instanceof Error ? e.message : String(e);
+    noteErr("Image API", e);
     return [] as string[];
   });
   if (imgs.length > 0) {
@@ -251,64 +309,86 @@ async function generateImageUrls(
     };
   }
 
-  // Chat-completions multimodal path (e.g. Gemini image models, GPT-image
-  // chat endpoints): request image output explicitly and read message.images.
-  const reply = await callOpenRouter(
-    modelSlug,
-    [
-      {
-        role: "user",
-        content:
-          "Generate an image. Prompt: " +
-          prompt +
-          "\n\nReturn the image itself (do not describe it).",
-      },
-    ],
-    { modalities: ["image", "text"], maxTokens: 4096 },
-  );
-
-  let images = fitImages([...reply.images, ...extractImages(reply.content)]);
-  if (images.length === 0) {
-    // The selected model cannot produce image output: retry on the dedicated
-    // fallback image model through the Image API.
-    images = fitImages(
-      await callImageApi(FALLBACK_IMAGE_MODEL, prompt).catch((e: unknown) => {
-        apiError ??= e instanceof Error ? e.message : String(e);
-        return [] as string[];
-      }),
+  // 2. Chat-completions multimodal path (e.g. Gemini image models):
+  //    request image output explicitly and read message.images.
+  let reply: { content: string; images: string[] } = { content: "", images: [] };
+  try {
+    reply = await callOpenRouter(
+      modelSlug,
+      [
+        {
+          role: "user",
+          content:
+            "Generate an image. Prompt: " +
+            prompt +
+            "\n\nReturn the image itself (do not describe it).",
+        },
+      ],
+      { modalities: ["image", "text"], maxTokens: 4096 },
     );
-    if (images.length > 0) {
-      return {
-        images: images.map((url) => ({ url, via: "fallback", model: FALLBACK_IMAGE_MODEL })),
-        note:
-          "Generated with **" +
-          FALLBACK_IMAGE_MODEL.split("/")[1] +
-          "** because " +
-          modelSlug +
-          " can't output images.",
-      };
-    }
-    // Last resort: chat modalities on the fallback model.
+  } catch (e) {
+    noteErr("chat", e);
+  }
+  let images = fitImages([...reply.images, ...extractImages(reply.content)]);
+  if (images.length > 0) {
+    return { images: images.map((url) => ({ url, via: "chat", model: modelSlug })) };
+  }
+
+  // 3. NVIDIA free tier — keeps image generation alive when the OpenRouter
+  //    account has no purchased credits.
+  const nv = await callNvidiaImage(prompt).catch((e: unknown) => {
+    noteErr("NVIDIA", e);
+    return [] as string[];
+  });
+  if (nv.length > 0) {
+    return {
+      images: fitImages(nv).map((url) => ({ url, via: "nvidia", model: NVIDIA_IMAGE_MODEL })),
+      note:
+        "Generated with **FLUX.1-dev** (NVIDIA) because " +
+        modelSlug +
+        " didn't return an image.",
+    };
+  }
+
+  // 4. OpenRouter fallback image model: Image API, then chat modalities.
+  images = fitImages(
+    await callImageApi(FALLBACK_IMAGE_MODEL, prompt).catch((e: unknown) => {
+      noteErr("fallback Image API", e);
+      return [] as string[];
+    }),
+  );
+  if (images.length > 0) {
+    return {
+      images: images.map((url) => ({ url, via: "fallback", model: FALLBACK_IMAGE_MODEL })),
+      note:
+        "Generated with **" +
+        FALLBACK_IMAGE_MODEL.split("/")[1] +
+        "** because " +
+        modelSlug +
+        " can't output images.",
+    };
+  }
+  try {
     const fbReply = await callOpenRouter(
       FALLBACK_IMAGE_MODEL,
       [{ role: "user", content: "Generate an image. Prompt: " + prompt }],
       { modalities: ["image", "text"], maxTokens: 4096 },
     );
     images = fitImages([...fbReply.images, ...extractImages(fbReply.content)]);
-    if (images.length === 0) {
-      throw new Error(
-        "No image was returned." +
-          (apiError ? " Image API: " + apiError + "." : "") +
-          " The model replied: " +
-          (reply.content || "(empty)").slice(0, 300),
-      );
-    }
-    return {
-      images: images.map((url) => ({ url, via: "fallback", model: FALLBACK_IMAGE_MODEL })),
-      note: "Generated with **" + FALLBACK_IMAGE_MODEL.split("/")[1] + "**.",
-    };
+  } catch (e) {
+    noteErr("fallback chat", e);
+    images = [];
   }
-  return { images: images.map((url) => ({ url, via: "chat", model: modelSlug })) };
+  if (images.length === 0) {
+    throw new Error(
+      "No image was returned by any provider." +
+        (errors.length ? " (" + errors.join(" | ").slice(0, 400) + ")" : ""),
+    );
+  }
+  return {
+    images: images.map((url) => ({ url, via: "fallback", model: FALLBACK_IMAGE_MODEL })),
+    note: "Generated with **" + FALLBACK_IMAGE_MODEL.split("/")[1] + "**.",
+  };
 }
 
 /** Render generated images as markdown; oversized data URLs stay external. */
@@ -360,7 +440,8 @@ export const generateImage = action({
     try {
       const result = await generateImageUrls(args.modelSlug, args.message);
       const content = renderImageMessage(result);
-      const usedFallback = result.images[0]?.via === "fallback";
+      const usedFallback =
+        result.images[0]?.via === "fallback" || result.images[0]?.via === "nvidia";
       await ctx.runMutation(internal.chatInternal.finalizeMessage, {
         pendingId,
         content,
