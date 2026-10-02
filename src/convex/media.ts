@@ -5,6 +5,8 @@ import { v } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
+import { PNG } from "pngjs";
+import { encode as jpegEncode, decode as jpegDecode } from "jpeg-js";
 
 // ---------------------------------------------------------------------------
 // Media generation for NovaNexus V2.26 (V1):
@@ -36,7 +38,7 @@ async function callOpenRouter(
   model: string,
   messages: { role: string; content: string | ORContentPart[] }[],
   opts: { maxTokens?: number; modalities?: string[] } = {},
-): Promise<string> {
+): Promise<{ content: string; images: string[] }> {
   const apiKey = process.env.OPENROUTER_API_KEY;
   if (!apiKey) {
     throw new Error(
@@ -78,7 +80,15 @@ async function callOpenRouter(
       data?.error?.message ?? "OpenRouter request failed (" + res.status + ")",
     );
   }
-  return data.choices?.[0]?.message?.content ?? "";
+  const msg = data.choices?.[0]?.message;
+  // Generated images arrive in message.images[].image_url.url (data URLs) —
+  // NOT inside message.content, which is often an empty string.
+  const images: string[] = [];
+  for (const im of msg?.images ?? []) {
+    const u = im.image_url?.url;
+    if (u) images.push(u);
+  }
+  return { content: msg?.content ?? "", images };
 }
 
 /**
@@ -144,6 +154,78 @@ function extractImages(content: string): string[] {
   return out;
 }
 
+// ---------------------------------------------------------------------------
+// Oversized data URLs blow past the Convex 1MB document limit, so a
+// generation that comes back too large is decoded, box-downsampled and
+// re-encoded as JPEG (pure-JS pngjs + jpeg-js) until it fits inline.
+// ---------------------------------------------------------------------------
+function resampleRgba(
+  data: Uint8Array,
+  w: number,
+  h: number,
+  tw: number,
+  th: number,
+): Buffer {
+  const out = Buffer.alloc(tw * th * 4);
+  for (let y = 0; y < th; y++) {
+    const sy0 = Math.floor((y * h) / th);
+    const sy1 = Math.max(sy0 + 1, Math.floor(((y + 1) * h) / th));
+    for (let x = 0; x < tw; x++) {
+      const sx0 = Math.floor((x * w) / tw);
+      const sx1 = Math.max(sx0 + 1, Math.floor(((x + 1) * w) / tw));
+      let r = 0, g = 0, b = 0, a = 0, n = 0;
+      for (let sy = sy0; sy < sy1 && sy < h; sy++) {
+        for (let sx = sx0; sx < sx1 && sx < w; sx++) {
+          const i = (sy * w + sx) * 4;
+          r += data[i]; g += data[i + 1]; b += data[i + 2]; a += data[i + 3];
+          n++;
+        }
+      }
+      const o = (y * tw + x) * 4;
+      if (n > 0) {
+        out[o] = r / n; out[o + 1] = g / n; out[o + 2] = b / n; out[o + 3] = a / n;
+      }
+    }
+  }
+  return out;
+}
+
+function shrinkDataUrl(url: string): string | null {
+  try {
+    const m = /^data:image\/(png|jpe?g);base64,([A-Za-z0-9+/=]+)$/.exec(url);
+    if (!m) return null;
+    const raw = Buffer.from(m[2], "base64");
+    let w: number, h: number, rgba: Uint8Array;
+    if (/png/i.test(m[1])) {
+      const png = PNG.sync.read(raw);
+      w = png.width; h = png.height; rgba = png.data;
+    } else {
+      const dec = jpegDecode(raw, { useTArray: true, maxMemoryUsageInMB: 512 });
+      w = dec.width; h = dec.height; rgba = dec.data;
+    }
+    let scale = Math.min(1, 1024 / Math.max(w, h));
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const tw = Math.max(1, Math.round(w * scale));
+      const th = Math.max(1, Math.round(h * scale));
+      const scaled = tw === w && th === h ? rgba : resampleRgba(rgba, w, h, tw, th);
+      const enc = jpegEncode({ data: scaled, width: tw, height: th }, attempt < 3 ? 80 : 65);
+      const out = "data:image/jpeg;base64," + enc.data.toString("base64");
+      if (out.length <= MAX_INLINE_IMAGE_CHARS) return out;
+      scale *= 0.75;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/** Downscale any image that would exceed the inline (Convex doc) limit. */
+function fitImages(urls: string[]): string[] {
+  return urls.map((u) =>
+    u.length <= MAX_INLINE_IMAGE_CHARS ? u : (shrinkDataUrl(u) ?? u),
+  );
+}
+
 interface GeneratedImage {
   url: string;
   via: "images-api" | "chat" | "fallback";
@@ -158,9 +240,15 @@ async function generateImageUrls(
   modelSlug: string,
   prompt: string,
 ): Promise<{ images: GeneratedImage[]; note?: string }> {
-  const imgs = await callImageApi(modelSlug, prompt).catch(() => [] as string[]);
+  let apiError: string | undefined;
+  const imgs = await callImageApi(modelSlug, prompt).catch((e: unknown) => {
+    apiError = e instanceof Error ? e.message : String(e);
+    return [] as string[];
+  });
   if (imgs.length > 0) {
-    return { images: imgs.map((url) => ({ url, via: "images-api", model: modelSlug })) };
+    return {
+      images: fitImages(imgs).map((url) => ({ url, via: "images-api", model: modelSlug })),
+    };
   }
 
   // Chat-completions multimodal path (e.g. Gemini image models, GPT-image
@@ -176,14 +264,19 @@ async function generateImageUrls(
           "\n\nReturn the image itself (do not describe it).",
       },
     ],
-    { modalities: ["image", "text"], maxTokens: 1500 },
+    { modalities: ["image", "text"], maxTokens: 4096 },
   );
 
-  let images = extractImages(reply);
+  let images = fitImages([...reply.images, ...extractImages(reply.content)]);
   if (images.length === 0) {
     // The selected model cannot produce image output: retry on the dedicated
     // fallback image model through the Image API.
-    images = await callImageApi(FALLBACK_IMAGE_MODEL, prompt).catch(() => [] as string[]);
+    images = fitImages(
+      await callImageApi(FALLBACK_IMAGE_MODEL, prompt).catch((e: unknown) => {
+        apiError ??= e instanceof Error ? e.message : String(e);
+        return [] as string[];
+      }),
+    );
     if (images.length > 0) {
       return {
         images: images.map((url) => ({ url, via: "fallback", model: FALLBACK_IMAGE_MODEL })),
@@ -199,12 +292,15 @@ async function generateImageUrls(
     const fbReply = await callOpenRouter(
       FALLBACK_IMAGE_MODEL,
       [{ role: "user", content: "Generate an image. Prompt: " + prompt }],
-      { modalities: ["image", "text"], maxTokens: 1500 },
+      { modalities: ["image", "text"], maxTokens: 4096 },
     );
-    images = extractImages(fbReply);
+    images = fitImages([...fbReply.images, ...extractImages(fbReply.content)]);
     if (images.length === 0) {
       throw new Error(
-        "No image was returned. The model replied: " + reply.slice(0, 300),
+        "No image was returned." +
+          (apiError ? " Image API: " + apiError + "." : "") +
+          " The model replied: " +
+          (reply.content || "(empty)").slice(0, 300),
       );
     }
     return {
@@ -326,7 +422,7 @@ export const generateVideo = action({
     ];
 
     try {
-      const prompt = await callOpenRouter(args.modelSlug, plannerMsgs, {
+      const { content: prompt } = await callOpenRouter(args.modelSlug, plannerMsgs, {
         maxTokens: 300,
       });
       await ctx.runMutation(internal.chatInternal.finalizeMessage, {
