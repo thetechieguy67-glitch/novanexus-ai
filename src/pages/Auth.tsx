@@ -4,6 +4,7 @@ import { Input } from "@/components/ui/input";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { GoogleButton } from "@/components/GoogleButton";
 import { useAuth } from "@/hooks/use-auth";
+import { FREE_MODEL_COUNT, MODEL_COUNT } from "@/lib/models";
 import { useQuery } from "convex/react";
 import { api } from "../convex/_generated/api";
 import { ArrowRight, Loader2, Mail, ShieldCheck, Sparkles, UserX } from "lucide-react";
@@ -112,11 +113,12 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
           <h1 className="text-2xl font-bold leading-tight tracking-tight sm:text-3xl">
             One workspace.
             <br />
-            Sixty-two specialist AIs.
+            {MODEL_COUNT} specialist AIs.
           </h1>
           <p className="mt-4 text-sm leading-6 text-white/60">
             Generate text, code, websites, images, videos, audio and files — each task
-            handled by a model chosen for it, powered by OpenRouter.
+            handled by a model chosen for it. {FREE_MODEL_COUNT} models are free, so you can
+            start with no credits at all.
           </p>
           <div className="mt-8 flex flex-wrap gap-2">
             {["GPT-5", "Claude Opus 4.1", "Gemini 2.5 Pro", "DeepSeek R1", "Qwen3 Coder"].map((m) => (
@@ -151,17 +153,11 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
                     <CardDescription>Sign in to your AI workspace</CardDescription>
                   </CardHeader>
                   <CardContent className="flex flex-col gap-3">
-                    {googleEnabled ? (
-                      <GoogleButton onClick={handleGoogle} disabled={isLoading} />
-                    ) : (
-                      <div className="rounded-xl border border-dashed bg-muted/40 p-3 text-center">
-                        <p className="text-xs leading-5 text-muted-foreground">
-                          <span className="font-medium text-foreground">Google sign-in</span> — add
-                          the <code className="rounded bg-muted px-1">AUTH_GOOGLE_ID</code> and{" "}
-                          <code className="rounded bg-muted px-1">AUTH_GOOGLE_SECRET</code> keys to
-                          enable.
-                        </p>
-                      </div>
+                    <GoogleButton onClick={handleGoogle} disabled={isLoading || !googleEnabled} />
+                    {!googleEnabled && (
+                      <p className="-mt-1 text-center text-[11px] text-muted-foreground">
+                        Google sign-in is being enabled — use email or a guest workspace below.
+                      </p>
                     )}
 
                     <div className="relative py-1">

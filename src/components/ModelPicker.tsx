@@ -12,6 +12,9 @@ import { Check, ChevronsUpDown, Search, Sparkles } from "lucide-react";
 import {
   MODEL_CATALOG,
   CAPABILITY_META,
+  DEFAULT_MODEL_SLUG,
+  FREE_MODEL_COUNT,
+  getModelBySlug,
   type NovaModel,
 } from "@/lib/models";
 import { cn } from "@/lib/utils";
@@ -49,6 +52,14 @@ function ModelRow({
           {model.featured && (
             <Sparkles className="size-3 shrink-0 text-primary" aria-label="Featured" />
           )}
+          {model.free && (
+            <Badge
+              variant="secondary"
+              className="h-4 shrink-0 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-1.5 text-[9px] font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-400"
+            >
+              Free
+            </Badge>
+          )}
           <span className="ml-auto shrink-0 text-[10px] text-muted-foreground">
             {model.contextK ? `${model.contextK >= 1000 ? `${(model.contextK / 1000).toFixed(1)}M` : `${model.contextK}K`}` : ""}
           </span>
@@ -80,12 +91,13 @@ export function ModelPicker({
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [freeOnly, setFreeOnly] = useState(false);
 
-  const current = MODEL_CATALOG.find((m) => m.slug === value) ?? MODEL_CATALOG[1];
+  const current = getModelBySlug(value) ?? getModelBySlug(DEFAULT_MODEL_SLUG) ?? MODEL_CATALOG[0];
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const list = q
+    const list = (q
       ? MODEL_CATALOG.filter(
           (m) =>
             m.name.toLowerCase().includes(q) ||
@@ -93,9 +105,10 @@ export function ModelPicker({
             m.task.toLowerCase().includes(q) ||
             m.capabilities.some((c) => CAPABILITY_META[c].label.toLowerCase().includes(q)),
         )
-      : MODEL_CATALOG;
-    return list.slice(0, 40);
-  }, [query]);
+      : MODEL_CATALOG
+    ).filter((m) => (freeOnly ? m.free : true));
+    return list.slice(0, 60);
+  }, [query, freeOnly]);
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -124,11 +137,34 @@ export function ModelPicker({
               className="pl-9 text-base sm:text-sm"
             />
           </div>
+          <button
+            type="button"
+            onClick={() => setFreeOnly((v) => !v)}
+            aria-pressed={freeOnly}
+            className={cn(
+              "mt-2 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors",
+              freeOnly
+                ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                : "border-border text-muted-foreground hover:bg-accent hover:text-foreground",
+            )}
+          >
+            <span
+              className={cn(
+                "size-1.5 rounded-full",
+                freeOnly ? "bg-emerald-500" : "bg-muted-foreground/50",
+              )}
+            />
+            Free only · {FREE_MODEL_COUNT}
+          </button>
         </div>
         <ScrollArea className="h-96">
           <div className="p-2">
             <div className="px-2 py-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-              {query ? `${results.length} results` : "All models"}
+              {query
+                ? `${results.length} results`
+                : freeOnly
+                  ? "Free models · no credits needed"
+                  : "All models"}
             </div>
             {results.map((m) => (
               <ModelRow

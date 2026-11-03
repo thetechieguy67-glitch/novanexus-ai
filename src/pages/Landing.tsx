@@ -15,7 +15,7 @@ import {
   Type,
 } from "lucide-react";
 import { Link } from "react-router";
-import { MODEL_CATALOG } from "@/lib/models";
+import { FREE_MODEL_COUNT, MODEL_CATALOG, MODEL_COUNT } from "@/lib/models";
 
 const fadeUp = {
   initial: { opacity: 0, y: 18 },
@@ -59,7 +59,7 @@ const CAPABILITIES = [
 
 const WORKFLOW = [
   { step: "01", title: "Sign in with Google", desc: "Your account keeps every conversation and file safe and separate." },
-  { step: "02", title: "Pick a model & task", desc: "Choose from 62 OpenRouter models, each tagged with the job it does best." },
+  { step: "02", title: "Pick a model & task", desc: `Choose from ${MODEL_COUNT} live OpenRouter models — ${FREE_MODEL_COUNT} of them free — each tagged with the job it does best.` },
   { step: "03", title: "Create & keep", desc: "Chat, generate media, build sites — everything lands in your workspace." },
 ];
 
@@ -103,7 +103,7 @@ export default function Landing() {
               className="mb-6 h-7 gap-1.5 rounded-full border border-primary/20 bg-primary/5 px-3 text-xs font-medium text-primary"
             >
               <Sparkles className="size-3.5" />
-              62 models · 9 capabilities · one workspace
+              {MODEL_COUNT} models · {FREE_MODEL_COUNT} free · one workspace
             </Badge>
             <h1 className="mx-auto max-w-3xl text-[2rem] font-extrabold leading-[1.12] tracking-tight sm:text-6xl">
               Meet <span className="text-gradient">NovaNexus V2.26</span>
@@ -173,11 +173,12 @@ export default function Landing() {
           <motion.div {...fadeUp} className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div className="max-w-xl">
               <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">
-                62 specialist models
+                {MODEL_COUNT} specialist models
               </h2>
               <p className="mt-3 text-muted-foreground">
                 A hand-tagged catalog spanning OpenAI, Anthropic, Google, Meta, Mistral, DeepSeek,
-                Qwen, xAI and more — each with a clear task. Here are six favorites:
+                Qwen, xAI and more — each with a clear task. {FREE_MODEL_COUNT} of them cost nothing
+                to run. A few favorites:
               </p>
             </div>
             <Button variant="outline" className="shrink-0 rounded-full" asChild>
@@ -199,10 +200,18 @@ export default function Landing() {
                   <div className="flex size-9 items-center justify-center rounded-lg border bg-background text-xs font-bold text-muted-foreground">
                     {m.vendor.slice(0, 2).toUpperCase()}
                   </div>
-                  <div>
-                    <h3 className="text-sm font-semibold leading-tight">{m.name}</h3>
+                  <div className="min-w-0">
+                    <h3 className="truncate text-sm font-semibold leading-tight">{m.name}</h3>
                     <p className="text-xs text-muted-foreground">{m.vendor}</p>
                   </div>
+                  {m.free && (
+                    <Badge
+                      variant="secondary"
+                      className="ml-auto shrink-0 rounded-full border border-emerald-500/30 bg-emerald-500/10 text-[10px] font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-400"
+                    >
+                      Free
+                    </Badge>
+                  )}
                 </div>
                 <p className="mt-3 text-sm text-muted-foreground">{m.task}</p>
                 <div className="mt-3 flex flex-wrap gap-1.5">

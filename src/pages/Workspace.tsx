@@ -19,6 +19,8 @@ import type { Id } from "../convex/_generated/dataModel";
 import {
   CAPABILITY_META,
   DEFAULT_MODEL_SLUG,
+  FREE_MODEL_COUNT,
+  MODEL_COUNT,
   getModelBySlug,
   type ModelCapability,
 } from "@/lib/models";
@@ -886,7 +888,7 @@ function WelcomeState({ onPick }: { onPick: (text: string) => void }) {
         Welcome to <span className="text-gradient">NovaNexus</span>
       </h1>
       <p className="mt-1 text-sm text-muted-foreground">
-        62 specialist models · text, code, sites, images, video & files
+        {MODEL_COUNT} models · {FREE_MODEL_COUNT} free · text, code, images, video & files
       </p>
       <div className="mt-7 grid w-full gap-2.5 sm:grid-cols-2">
         {suggestions.map((s) => (
