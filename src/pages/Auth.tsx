@@ -73,7 +73,9 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
     setIsLoading(true);
     setError(null);
     try {
-      await signIn("google", { redirectTo: redirect });
+      // Absolute origin, so the OAuth callback returns to wherever the app is
+      // actually served from instead of the Convex host.
+      await signIn("google", { redirectTo: `${window.location.origin}${redirect}` });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Google sign-in failed.");
       setIsLoading(false);
