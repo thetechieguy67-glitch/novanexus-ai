@@ -73,7 +73,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
     setIsLoading(true);
     setError(null);
     try {
-      await signIn("google");
+      await signIn("google", { redirectTo: redirect });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Google sign-in failed.");
       setIsLoading(false);
