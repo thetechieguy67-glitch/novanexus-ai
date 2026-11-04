@@ -276,9 +276,33 @@ async function callNvidiaImage(prompt: string): Promise<string[]> {
   return out;
 }
 
+// Pollinations.ai — free and keyless. FLUX image generation with no account,
+// no API key and no credits, which is what keeps image mode alive on a free
+// OpenRouter tier (the dedicated Images API answers 402 there, and any
+// third-party key can expire without warning).
+const POLLINATIONS_URL = "https://image.pollinations.ai/prompt/";
+
+async function callPollinations(prompt: string): Promise<string[]> {
+  const url =
+    POLLINATIONS_URL +
+    encodeURIComponent(prompt.slice(0, 900)) +
+    "?width=1024&height=1024&model=flux&nologo=true&seed=" +
+    Math.floor(Math.random() * 1_000_000);
+  const res = await fetch(url, { headers: { Accept: "image/jpeg" } });
+  if (!res.ok) {
+    throw new Error("Pollinations request failed (" + res.status + ")");
+  }
+  const bytes = Buffer.from(await res.arrayBuffer());
+  if (bytes.length < 1024) {
+    throw new Error("Pollinations returned an empty image.");
+  }
+  const type = (res.headers.get("content-type") ?? "image/jpeg").split(";")[0];
+  return ["data:" + type + ";base64," + bytes.toString("base64")];
+}
+
 interface GeneratedImage {
   url: string;
-  via: "images-api" | "chat" | "fallback" | "nvidia";
+  via: "images-api" | "chat" | "fallback" | "nvidia" | "pollinations";
   model: string;
 }
 
@@ -286,8 +310,9 @@ interface GeneratedImage {
  * Generate images through an ordered provider chain:
  * 1. OpenRouter dedicated Image API (selected model)
  * 2. OpenRouter chat-completions with modalities (selected model)
- * 3. NVIDIA NIM FLUX.1-dev (free tier — works without OpenRouter credits)
- * 4. OpenRouter fallback image model (Image API, then chat modalities)
+ * 3. Pollinations FLUX (free, keyless — no account, no credits)
+ * 4. NVIDIA NIM FLUX.1-dev (only if a working key is configured)
+ * 5. OpenRouter fallback image model (Image API, then chat modalities)
  * Every failure is collected and surfaced if the whole chain misses.
  */
 async function generateImageUrls(
@@ -334,8 +359,27 @@ async function generateImageUrls(
     return { images: images.map((url) => ({ url, via: "chat", model: modelSlug })) };
   }
 
-  // 3. NVIDIA free tier — keeps image generation alive when the OpenRouter
-  //    account has no purchased credits.
+  // 3. Pollinations — free and keyless, so image mode works even when the
+  //    account has no purchased credits and no third-party key is set.
+  const pol = await callPollinations(prompt).catch((e: unknown) => {
+    noteErr("Pollinations", e);
+    return [] as string[];
+  });
+  if (pol.length > 0) {
+    return {
+      images: fitImages(pol).map((url) => ({
+        url,
+        via: "pollinations",
+        model: "pollinations/flux",
+      })),
+      note:
+        "Generated with **FLUX** (free tier) because " +
+        modelSlug +
+        " didn't return an image.",
+    };
+  }
+
+  // 4. NVIDIA free tier — only reachable when a valid NVIDIA key is set.
   const nv = await callNvidiaImage(prompt).catch((e: unknown) => {
     noteErr("NVIDIA", e);
     return [] as string[];
@@ -350,7 +394,7 @@ async function generateImageUrls(
     };
   }
 
-  // 4. OpenRouter fallback image model: Image API, then chat modalities.
+  // 5. OpenRouter fallback image model: Image API, then chat modalities.
   images = fitImages(
     await callImageApi(FALLBACK_IMAGE_MODEL, prompt).catch((e: unknown) => {
       noteErr("fallback Image API", e);
@@ -441,7 +485,9 @@ export const generateImage = action({
       const result = await generateImageUrls(args.modelSlug, args.message);
       const content = renderImageMessage(result);
       const usedFallback =
-        result.images[0]?.via === "fallback" || result.images[0]?.via === "nvidia";
+        result.images[0]?.via === "fallback" ||
+        result.images[0]?.via === "nvidia" ||
+        result.images[0]?.via === "pollinations";
       await ctx.runMutation(internal.chatInternal.finalizeMessage, {
         pendingId,
         content,

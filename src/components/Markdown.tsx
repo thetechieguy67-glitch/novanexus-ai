@@ -1,5 +1,5 @@
 import { memo, useMemo, useState } from "react";
-import ReactMarkdown from "react-markdown";
+import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeHighlight from "rehype-highlight";
 import { Check, Copy, Download, WrapText } from "lucide-react";
@@ -94,8 +94,24 @@ export const Markdown = memo(function Markdown({ content }: { content: string })
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         rehypePlugins={[[rehypeHighlight, { detect: true, ignoreMissing: true }]]}
+        // Generated images come back from the model APIs as base64 data URLs,
+        // which react-markdown's default transform strips (it only allows
+        // http/https/etc.), leaving a broken image. Allow inline images only.
+        urlTransform={(url) =>
+          /^data:image\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]+$/i.test(url)
+            ? url
+            : defaultUrlTransform(url)
+        }
         components={{
           pre: ({ children }) => <>{children}</>,
+          img: ({ src, alt }) => (
+            <img
+              src={typeof src === "string" ? src : undefined}
+              alt={alt ?? "generated image"}
+              loading="lazy"
+              className="my-3 max-w-full rounded-xl border border-border shadow-sm"
+            />
+          ),
           code: (props) => {
             const { className, children } = props as { className?: string; children?: React.ReactNode };
             const isBlock = /language-/.test(className ?? "") || String(children).includes("\n");
