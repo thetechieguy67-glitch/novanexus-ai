@@ -237,6 +237,59 @@ async function callRequesty(
   return content;
 }
 
+// ---------------------------------------------------------------------------
+// NVIDIA NIM (OpenAI-compatible). Models whose slug starts with `nim/` are
+// served here instead of OpenRouter, so they work on the NVIDIA key alone.
+// Enabled by NVIDA_API_KEY (or NVIDIA_API_KEY if that spelling is set).
+// ---------------------------------------------------------------------------
+const NVIDIA_CHAT_URL = "https://integrate.api.nvidia.com/v1/chat/completions";
+const NIM_PREFIX = "nim/";
+
+async function callNvidia(
+  model: string,
+  messages: ORMessage[],
+  opts: { maxTokens?: number; temperature?: number } = {},
+): Promise<string> {
+  const apiKey = process.env.NVIDIA_API_KEY ?? process.env.NVIDA_API_KEY;
+  if (!apiKey) {
+    throw new Error(
+      "NVIDIA_API_KEY is not set. Add your NVIDIA NIM key in the project's Keys panel.",
+    );
+  }
+
+  const res = await fetch(NVIDIA_CHAT_URL, {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + apiKey,
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify({
+      model,
+      messages,
+      max_tokens: opts.maxTokens ?? 2048,
+      temperature: opts.temperature ?? 0.7,
+    }),
+  });
+
+  const data = (await res.json().catch(() => null)) as
+    | {
+        choices?: { message?: { content?: string } }[];
+        error?: { message?: string };
+        detail?: unknown;
+      }
+    | null;
+
+  if (!res.ok || !data) {
+    const detail = data?.error?.message ??
+      (data?.detail ? JSON.stringify(data.detail).slice(0, 200) : null);
+    throw new Error(detail ?? "NVIDIA request failed (" + res.status + ")");
+  }
+  const content = data.choices?.[0]?.message?.content;
+  if (!content) throw new Error("NVIDIA returned an empty response.");
+  return content;
+}
+
 export const send = action({
   args: {
     conversationId: v.id("conversations"),
@@ -318,15 +371,24 @@ export const send = action({
         temperature: model?.temperature ?? 0.7,
       };
       let reply: string;
-      try {
-        reply = await callOpenRouter(args.modelSlug, orMessages, orOpts);
-      } catch (orErr) {
-        // Automatic fallback: try the Requesty gateway, but surface the
-        // original OpenRouter error if that fails too.
+      if (args.modelSlug.startsWith(NIM_PREFIX)) {
+        // NVIDIA-hosted model: this slug only exists on the NIM endpoint.
+        reply = await callNvidia(
+          args.modelSlug.slice(NIM_PREFIX.length),
+          orMessages,
+          orOpts,
+        );
+      } else {
         try {
-          reply = await callRequesty(args.modelSlug, orMessages, orOpts);
-        } catch {
-          throw orErr;
+          reply = await callOpenRouter(args.modelSlug, orMessages, orOpts);
+        } catch (orErr) {
+          // Automatic fallback: try the Requesty gateway, but surface the
+          // original OpenRouter error if that fails too.
+          try {
+            reply = await callRequesty(args.modelSlug, orMessages, orOpts);
+          } catch {
+            throw orErr;
+          }
         }
       }
 
