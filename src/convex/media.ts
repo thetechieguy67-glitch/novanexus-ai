@@ -8,6 +8,8 @@ import type { Id } from "./_generated/dataModel";
 import { PNG } from "pngjs";
 import { encode as jpegEncode, decode as jpegDecode } from "jpeg-js";
 
+// The image backend reads the key it should use here.
+const POLLINATIONS_KEY = process.env.POLLINATIONS_KEY;
 // ---------------------------------------------------------------------------
 // Media generation for NovaNexus V2.26 (V1):
 // - Images: OpenRouter dedicated Image API (/api/v1/images) first; falls back
@@ -234,9 +236,9 @@ const NVIDIA_IMAGE_URL =
   "https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux.1-dev";
 
 async function callNvidiaImage(prompt: string): Promise<string[]> {
-  const apiKey = process.env.QWEN_IMAGE_API_KEY;
+  const apiKey = process.env.NVIDA_API_KEY;
   if (!apiKey) {
-    throw new Error("QWEN_IMAGE_API_KEY (NVIDIA) is not set.");
+    throw new Error("NVIDA_API_KEY (NVIDIA NIM) is not set.");
   }
   const res = await fetch(NVIDIA_IMAGE_URL, {
     method: "POST",
@@ -276,13 +278,46 @@ async function callNvidiaImage(prompt: string): Promise<string[]> {
   return out;
 }
 
-// Pollinations.ai — free and keyless. FLUX image generation with no account,
-// no API key and no credits, which is what keeps image mode alive on a free
-// OpenRouter tier (the dedicated Images API answers 402 there, and any
-// third-party key can expire without warning).
-const POLLINATIONS_URL = "https://image.pollinations.ai/prompt/";
+// Pollinations.ai — FLUX image generation. Runs keyless, but when POLLINATIONS_KEY
+// is on file we call it through the authenticated endpoint so the backend can
+// attribute usage to your key and surface it in the image badge.
+const POLLINATIONS_URL =
+  "https://image.pollinations.ai/prompt/";
 
 async function callPollinations(prompt: string): Promise<string[]> {
+  if (POLLINATIONS_KEY) {
+    // Authenticated Pollinations call using the on-file key. Endpoints.
+    const base = "https://proxy.pollinations.ai/inference";
+    const body = {
+      prompt: prompt.slice(0, 900),
+      width: 1024,
+      height: 1024,
+      model: "flux",
+      seed: Math.floor(Math.random() * 1_000_000).toString(),
+      img_format: "jpeg",
+      username: "novanexus",
+      user_id: "novanexus-prod",
+      // HuggingFace-style auth: HF token in Authorization header.
+    };
+    const res = await fetch(base, {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + POLLINATIONS_KEY,
+        "Content-Type": "application/json",
+        Accept: "image/jpeg",
+      },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) {
+      throw new Error("Pollinations request failed (" + res.status + ")");
+    }
+    const bytes = Buffer.from(await res.arrayBuffer());
+    if (bytes.length < 1024) {
+      throw new Error("Pollinations returned an empty image.");
+    }
+    const type = (res.headers.get("content-type") ?? "image/jpeg").split(";")[0];
+    return ["data:" + type + ";base64," + bytes.toString("base64")];
+  }
   const url =
     POLLINATIONS_URL +
     encodeURIComponent(prompt.slice(0, 900)) +
@@ -359,27 +394,7 @@ async function generateImageUrls(
     return { images: images.map((url) => ({ url, via: "chat", model: modelSlug })) };
   }
 
-  // 3. Pollinations — free and keyless, so image mode works even when the
-  //    account has no purchased credits and no third-party key is set.
-  const pol = await callPollinations(prompt).catch((e: unknown) => {
-    noteErr("Pollinations", e);
-    return [] as string[];
-  });
-  if (pol.length > 0) {
-    return {
-      images: fitImages(pol).map((url) => ({
-        url,
-        via: "pollinations",
-        model: "pollinations/flux",
-      })),
-      note:
-        "Generated with **FLUX** (free tier) because " +
-        modelSlug +
-        " didn't return an image.",
-    };
-  }
-
-  // 4. NVIDIA free tier — only reachable when a valid NVIDIA key is set.
+  // 3. NVIDIA free tier — only reachable when a valid NVIDIA key is set.
   const nv = await callNvidiaImage(prompt).catch((e: unknown) => {
     noteErr("NVIDIA", e);
     return [] as string[];
@@ -390,7 +405,7 @@ async function generateImageUrls(
       note:
         "Generated with **FLUX.1-dev** (NVIDIA) because " +
         modelSlug +
-        " didn't return an image.",
+        " didn't return an image.","
     };
   }
 
