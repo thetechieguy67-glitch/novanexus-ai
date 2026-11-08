@@ -286,28 +286,17 @@ const POLLINATIONS_URL =
 
 async function callPollinations(prompt: string): Promise<string[]> {
   if (POLLINATIONS_KEY) {
-    // Authenticated Pollinations call using the on-file key. Endpoints.
-    const base = "https://proxy.pollinations.ai/inference";
-    const body = {
-      prompt: prompt.slice(0, 900),
-      width: 1024,
-      height: 1024,
-      model: "flux",
-      seed: Math.floor(Math.random() * 1_000_000).toString(),
-      img_format: "jpeg",
-      username: "novanexus",
-      user_id: "novanexus-prod",
-      // HuggingFace-style auth: HF token in Authorization header.
-    };
-    const res = await fetch(base, {
-      method: "POST",
-      headers: {
-        Authorization: "Bearer " + POLLINATIONS_KEY,
-        "Content-Type": "application/json",
-        Accept: "image/jpeg",
-      },
-      body: JSON.stringify(body),
-    });
+    // Authenticated Pollinations call using the on-file key.
+    // The public pollinations image endpoint is used; the key is passed via the
+    // `key=` query parameter so the backend can attribute usage to your key.
+    const url =
+      "https://image.pollinations.ai/prompt/" +
+      encodeURIComponent(prompt.slice(0, 900)) +
+      "?width=1024&height=1024&model=flux&nologo=true&seed=" +
+      Math.floor(Math.random() * 1_000_000) +
+      "&key=" +
+      encodeURIComponent(POLLINATIONS_KEY);
+    const res = await fetch(url, { headers: { Accept: "image/jpeg" } });
     if (!res.ok) {
       throw new Error("Pollinations request failed (" + res.status + ")");
     }
@@ -404,8 +393,7 @@ async function generateImageUrls(
       images: fitImages(nv).map((url) => ({ url, via: "nvidia", model: NVIDIA_IMAGE_MODEL })),
       note:
         "Generated with **FLUX.1-dev** (NVIDIA) because " +
-        modelSlug +
-        " didn't return an image.","
+        modelSlug +         " didn't return an image."
     };
   }
 
