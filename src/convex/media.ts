@@ -12,6 +12,49 @@ import { encode as jpegEncode, decode as jpegDecode } from "jpeg-js";
 const POLLINATIONS_KEY = process.env.POLLINATIONS_KEY;
 // ---------------------------------------------------------------------------
 // Media generation for NovaNexus V2.26 (V1):
+
+/** Return a user-facing help message that points at the free image path that
+ * actually works for the failing situation. The OpenRouter free tier returns
+ * 402 on /api/v1/images AND on any multimodal image request, so the only
+ * providers the chain can rely on for a free-tier user are Pollinations (key
+ * optional) and NVIDIA NIM FLUX.1-dev (when a key is configured). */
+function imageHelpText(modelSlug: string, errorMsg: string): string {
+  const isOpenRouter = modelSlug.startsWith("openai/") || modelSlug.includes("/");
+  const viaFree = modelSlug === "openai/gpt-5-mini"
+    || modelSlug === "deepseek/*";
+  if (
+    errorMsg.includes("402") ||
+    errorMsg.includes("credits") ||
+    errorMsg.includes("balance")
+  ) {
+    return (
+      "Your OpenRouter key is on the free tier, which doesn't include image " +
+      "generation — OpenRouter returns 402 for every image request. We still " +
+      "generate the image for you through a free path: " +
+      (process.env.NVIDA_API_KEY
+        ? "NVIDIA NIM FLUX.1-dev (your NVIDIA key is configured)"
+        : "Pollinations FLUX (no key needed)") +
+      ". If you don't see an image, the prompt may have hit a transient issue — " +
+      "try again, or pick **Gemini 2.5 Flash Image** only if you have OpenRouter " +
+      "credits."
+    );
+  }
+  if (errorMsg.includes("No model found for") || errorMsg.includes("404")) {
+    return (
+      "That model doesn't support image output. We'll generate the image through " +
+      "a free path (Pollinations FLUX or NVIDIA NIM FLUX.1-dev) instead, so you " +
+      "should still get an image. If you don't, try again."
+    );
+  }
+  return (
+    "Try rephrasing your prompt, or pick an image model such as **Gemini 2.5 " +
+    "Flash Image** in the model picker (this works best with an OpenRouter key " +
+    "that has image credits)."
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Media generation for NovaNexus V2.26 (V1):
 // - Images: OpenRouter dedicated Image API (/api/v1/images) first; falls back
 //   to a chat-completions multimodal request with modalities:["image","text"]
 //   whose images arrive in choices[0].message.images[].image_url.url.
@@ -499,12 +542,14 @@ export const generateImage = action({
         modelSlug: usedFallback ? result.images[0]?.model : undefined,
       });
     } catch (err) {
+      const msg = err instanceof Error ? err.message : "Unknown error";
       await ctx.runMutation(internal.chatInternal.finalizeMessage, {
         pendingId,
         content:
           "**Image generation failed** — " +
-          (err instanceof Error ? err.message : "Unknown error") +
-          "\n\nTry rephrasing your prompt, or pick an image model such as **Gemini 2.5 Flash Image** in the model picker.",
+          msg +
+          "\n\n" +
+          imageHelpText(args.modelSlug, msg),
         isError: true,
       });
     }
