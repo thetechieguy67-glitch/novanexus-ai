@@ -57,6 +57,7 @@ import {
   Type,
   Users,
   Volume2,
+  Wand2,
   X,
 } from "lucide-react";
 
@@ -130,6 +131,16 @@ export default function Workspace() {
     activeId ? { conversationId: activeId } : "skip",
   );
   const files = useQuery(api.files.list, {});
+  const settings = useQuery(api.library.getSettings, {});
+
+  // The saved default model actually opens the workspace (Personal AI settings).
+  useEffect(() => {
+    if (settings?.defaultModelSlug) {
+      setModelSlug((current) =>
+        current === DEFAULT_MODEL_SLUG ? settings.defaultModelSlug : current,
+      );
+    }
+  }, [settings?.defaultModelSlug]);
 
   const createConversation = useMutation(api.conversations.create);
   const removeConversation = useMutation(api.conversations.remove);
@@ -138,6 +149,9 @@ export default function Workspace() {
   const deleteFile = useMutation(api.files.remove);
   const upsertFile = useMutation(api.files.upsert);
   const setFeedbackMut = useMutation(api.messages.setFeedback);
+  const prompts = useQuery(api.library.listPrompts);
+  const markPromptUsed = useMutation(api.library.markPromptUsed);
+  const [promptsOpen, setPromptsOpen] = useState(false);
   const truncateAfterMut = useMutation(api.messages.truncateAfter);
   const searchResults = useQuery(
     api.insights.globalSearch,
@@ -568,6 +582,11 @@ export default function Workspace() {
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
                     onKeyDown={(e) => {
+                      if (e.key === "/" && input.length === 0) {
+                        e.preventDefault();
+                        setPromptsOpen(true);
+                        return;
+                      }
                       if (e.key === "Enter" && !e.shiftKey) {
                         e.preventDefault();
                         void handleSend();
@@ -650,6 +669,56 @@ export default function Workspace() {
                           Text is extracted and sent with your message — nothing is uploaded to a
                           third party.
                         </p>
+                      </PopoverContent>
+                    </Popover>
+
+                    <Popover open={promptsOpen} onOpenChange={setPromptsOpen}>
+                      <PopoverTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="size-8 rounded-full text-muted-foreground hover:text-foreground"
+                          title="Saved prompts ( / )"
+                        >
+                          <Wand2 className="size-4" />
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent align="start" side="top" className="w-80 p-1.5 shadow-pop">
+                        <p className="px-2.5 py-1.5 text-[9.5px] font-semibold uppercase tracking-[0.16em] text-muted-foreground/70">
+                          Prompt library
+                        </p>
+                        {prompts === undefined && (
+                          <p className="px-2.5 py-3 text-[11px] text-muted-foreground">Loading…</p>
+                        )}
+                        {prompts?.length === 0 && (
+                          <p className="px-2.5 py-3 text-[11px] leading-relaxed text-muted-foreground">
+                            No prompts yet. Save reusable prompts in Personal AI settings.
+                          </p>
+                        )}
+                        <div className="max-h-64 overflow-y-auto">
+                          {prompts?.map((p) => (
+                            <button
+                              key={p._id}
+                              onClick={() => {
+                                setInput(p.body);
+                                setPromptsOpen(false);
+                                void markPromptUsed({ id: p._id });
+                                requestAnimationFrame(() => taRef.current?.focus());
+                              }}
+                              className="flex w-full flex-col gap-0.5 rounded-lg px-2.5 py-1.5 text-left transition-colors hover:bg-accent"
+                            >
+                              <span className="flex items-center gap-1.5">
+                                <span className="text-[0.8rem] font-medium">{p.title}</span>
+                                <span className="rounded-full border border-border px-1.5 text-[9px] uppercase tracking-wide text-muted-foreground">
+                                  {p.category}
+                                </span>
+                              </span>
+                              <span className="line-clamp-1 text-[10.5px] text-muted-foreground">
+                                {p.body}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
                       </PopoverContent>
                     </Popover>
 

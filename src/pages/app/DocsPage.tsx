@@ -29,6 +29,21 @@ async function extractPdf(file: File): Promise<string> {
   return chunks.join("\n\n");
 }
 
+/**
+ * Deterministic sentence-level comparison. Runs entirely in the browser, so the
+ * overlap numbers are reproducible and not a model's guess.
+ */
+function sentenceSet(input: string): Set<string> {
+  return new Set(
+    input
+      .toLowerCase()
+      .replace(/\s+/g, " ")
+      .split(/\. |! |\? |\n/)
+      .map((s) => s.replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim())
+      .filter((s) => s.split(" ").length >= 6),
+  );
+}
+
 export default function DocsPage() {
   const [text, setText] = useState("");
   const [name, setName] = useState("");
@@ -44,6 +59,11 @@ export default function DocsPage() {
   const docs = useQuery(api.library.listDocuments);
   const removeDoc = useMutation(api.library.deleteDocument);
   const [openId, setOpenId] = useState<Id<"documents"> | null>(null);
+  const [cmpA, setCmpA] = useState<string>("");
+  const [cmpB, setCmpB] = useState<string>("");
+  const [cmpReport, setCmpReport] = useState("");
+  const [cmpBusy, setCmpBusy] = useState(false);
+  const [cmpError, setCmpError] = useState("");
 
   async function readFile(file: File) {
     setExtracting(true);
@@ -104,6 +124,59 @@ export default function DocsPage() {
       toast.error(message);
     } finally {
       setBusy(false);
+    }
+  }
+
+  const docA = docs?.find((d) => d._id === cmpA);
+  const docB = docs?.find((d) => d._id === cmpB);
+  const metrics =
+    docA && docB
+      ? (() => {
+          const A = sentenceSet(docA.text);
+          const B = sentenceSet(docB.text);
+          const shared = [...A].filter((s) => B.has(s)).length;
+          return {
+            a: A.size,
+            b: B.size,
+            shared,
+            overlap: Math.round((shared / Math.max(1, Math.min(A.size, B.size))) * 100),
+          };
+        })()
+      : null;
+
+  async function compareDocs() {
+    if (!docA || !docB) {
+      toast.error("Pick two saved documents to compare.");
+      return;
+    }
+    setCmpBusy(true);
+    setCmpError("");
+    setCmpReport("");
+    try {
+      const out = await ask({
+        system:
+          "You compare two documents. Answer in Markdown with exactly these six headings, in order: " +
+          "## Shared ground, ## Contradictions or differences, ## Unique to A, ## Unique to B, ## Which to trust, ## Recommendation. " +
+          "Keep each section under 120 words. Quote at most three short exact phrases per section as evidence, in double quotes. " +
+          "Only claim a difference that the text supports; if the documents are unrelated, say so in one line and stop.",
+        messages: [
+          {
+            role: "user",
+            content:
+              "DOCUMENT A: " + docA.name + "\n" + docA.text.slice(0, 30_000) +
+              "\n\nDOCUMENT B: " + docB.name + "\n" + docB.text.slice(0, 30_000),
+          },
+        ],
+        maxTokens: 2600,
+        temperature: 0.2,
+      });
+      setCmpReport(out);
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "Comparison failed";
+      setCmpError(message);
+      toast.error(message);
+    } finally {
+      setCmpBusy(false);
     }
   }
 
@@ -247,6 +320,73 @@ export default function DocsPage() {
             </>
           )}
         </div>
+      </div>
+
+      <div className="mx-auto w-full max-w-6xl px-4 pb-8 sm:px-8">
+        <Panel title="Compare two documents" hint="sentence overlap is computed locally">
+          <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+            <select value={cmpA} onChange={(e) => setCmpA(e.target.value)} className={inputClass}>
+              <option value="">Document A…</option>
+              {docs?.map((d) => (
+                <option key={d._id} value={d._id}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+            <select value={cmpB} onChange={(e) => setCmpB(e.target.value)} className={inputClass}>
+              <option value="">Document B…</option>
+              {docs?.map((d) => (
+                <option key={d._id} value={d._id}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+            <NeonButton
+              onClick={() => void compareDocs()}
+              loading={cmpBusy}
+              disabled={!docA || !docB || cmpA === cmpB}
+            >
+              Compare
+            </NeonButton>
+          </div>
+
+          {cmpA && cmpA === cmpB && (
+            <p className="mt-2 text-[11px] text-muted-foreground">Pick two different documents.</p>
+          )}
+
+          {metrics && (
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {[
+                { label: "sentences in A", value: metrics.a },
+                { label: "sentences in B", value: metrics.b },
+                { label: "shared", value: metrics.shared },
+                { label: "overlap", value: metrics.overlap + "%" },
+              ].map((m) => (
+                <div key={m.label} className="rounded-xl border border-border/70 bg-secondary/30 px-2.5 py-2">
+                  <p className="font-mono text-sm">{m.value}</p>
+                  <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{m.label}</p>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {cmpError && <div className="mt-3"><ErrorNote message={cmpError} /></div>}
+
+          {(cmpReport || (cmpBusy && !cmpReport)) && (
+            <div className="mt-4 border-t border-border pt-3">
+              {cmpBusy && !cmpReport && (
+                <p className="text-xs text-primary">Comparing both documents…</p>
+              )}
+              {cmpReport && <Markdown content={cmpReport} />}
+            </div>
+          )}
+
+          <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
+            The overlap figure is a real Jaccard-style ratio of normalised sentences — it is not generated
+            text. The written comparison is a model reading of both documents, so verify quoted phrases
+            against the source.
+          </p>
+        </Panel>
       </div>
     </AppShell>
   );

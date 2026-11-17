@@ -17,6 +17,7 @@ import {
   Image as ImageIcon,
   Mic,
   Search,
+  Settings2,
   ShieldCheck,
   Sparkles,
   Sun,
@@ -45,6 +46,7 @@ const CAPABILITIES = [
   { icon: Brain, name: "Memory", desc: "Durable context injected into every module." },
   { icon: Globe, name: "Websites", desc: "Self-contained HTML you download and own." },
   { icon: ShieldCheck, name: "Honest limits", desc: "An availability page that says what is not built." },
+  { icon: Settings2, name: "Personal AI", desc: "Custom instructions, style, prompts, export and erase." },
 ];
 
 const WORKFLOW = [
@@ -148,7 +150,7 @@ export default function Landing() {
       <section className="mx-auto max-w-6xl px-4 py-20">
         <motion.div {...fadeUp} className="mx-auto max-w-2xl text-center">
                       <h2 className="font-display text-[2.1rem] leading-tight tracking-[-0.02em] sm:text-[2.6rem]">
-            Fourteen modules, one OS
+            Fifteen modules, one OS
           </h2>
           <p className="mt-3 text-muted-foreground">
             Every module is a real, persistent workspace — not a landing-page promise. Where

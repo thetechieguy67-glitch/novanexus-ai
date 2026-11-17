@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   Mic,
   Search,
+  Settings2,
   Sparkles,
   Store,
   Users,
@@ -136,6 +137,14 @@ export const NAV: NavItem[] = [
     short: "Long-term context",
     icon: Brain,
     accent: "from-purple-400 to-indigo-500",
+    group: "system",
+  },
+  {
+    to: "/app/settings",
+    label: "Personal AI",
+    short: "Instructions · prompts · data",
+    icon: Settings2,
+    accent: "from-slate-300 to-indigo-400",
     group: "system",
   },
   {

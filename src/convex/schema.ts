@@ -129,6 +129,28 @@ const schema = defineSchema(
       createdAt: v.number(),
     }).index("by_user", ["userId"]),
 
+    // Personal intelligence: custom instructions + response preferences.
+    userSettings: defineTable({
+      userId: v.id("users"),
+      instructions: v.string(),
+      tone: v.string(), // balanced | concise | detailed | warm | direct
+      length: v.string(), // short | medium | long
+      language: v.string(),
+      memoryEnabled: v.boolean(),
+      defaultModelSlug: v.string(),
+      updatedAt: v.number(),
+    }).index("by_user", ["userId"]),
+
+    // Reusable prompt library, shared by chat and every module.
+    prompts: defineTable({
+      userId: v.id("users"),
+      title: v.string(),
+      body: v.string(),
+      category: v.string(),
+      uses: v.number(),
+      createdAt: v.number(),
+    }).index("by_user", ["userId"]),
+
     // ---- V2.27: agent swarm, study, dev studio, marketplace ----
 
     agentRuns: defineTable({

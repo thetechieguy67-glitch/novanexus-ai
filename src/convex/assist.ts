@@ -111,9 +111,10 @@ export const ask = action({
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new Error("Not signed in");
 
+    // Custom instructions + response preferences + saved memory (if enabled).
     let memory = "";
     if (args.useMemory !== false) {
-      memory = await ctx.runQuery(internal.library.memoryBlock, { userId });
+      memory = await ctx.runQuery(internal.library.contextBlock, { userId });
     }
     const system = memory ? args.system + "\n\n" + memory : args.system;
     const messages: Msg[] = [{ role: "system", content: system }, ...args.messages];

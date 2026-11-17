@@ -13,6 +13,41 @@ interface Row {
 
 const ROWS: Row[] = [
   {
+    area: "Personal AI",
+    feature: "Custom instructions, tone, length, language, default model",
+    state: "live",
+    detail:
+      "Saved per account and injected into chat, every module call (Studio, Study, Docs, Data, Voice) and the agent swarm. Changing a preference changes the very next request.",
+  },
+  {
+    area: "Personal AI",
+    feature: "Memory toggle",
+    state: "live",
+    detail:
+      "Turning memory off excludes saved memories from all AI context. Entries are kept, not deleted — the Memory module still lists them.",
+  },
+  {
+    area: "Personal AI",
+    feature: "Prompt library with chat shortcut",
+    state: "live",
+    detail:
+      "Reusable prompts stored in your account, offered in the composer via the wand button or by typing / in an empty message. Usage counts are real increments.",
+  },
+  {
+    area: "Personal AI",
+    feature: "Full data export and account erase",
+    state: "live",
+    detail:
+      "Export downloads a JSON bundle of every row you own. Erase requires typing ERASE and deletes content only — the sign-in account survives. Neither is reversible.",
+  },
+  {
+    area: "Documents",
+    feature: "Two-document comparison",
+    state: "live",
+    detail:
+      "A local sentence-overlap ratio (computed in the browser) plus a model-written comparison of shared ground, differences and recommendations.",
+  },
+  {
     area: "Agents",
     feature: "Agent Swarm with approval gate",
     state: "live",

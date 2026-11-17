@@ -199,6 +199,268 @@ export const memoryBlock = internalQuery({
   },
 });
 
+// ------------------------- Personal intelligence --------------------------
+
+export const DEFAULT_SETTINGS = {
+  instructions: "",
+  tone: "balanced",
+  length: "medium",
+  language: "English",
+  memoryEnabled: true,
+  defaultModelSlug: "deepseek/deepseek-v4.1-flash",
+};
+
+const TONE_GUIDE: Record<string, string> = {
+  balanced: "Write naturally and helpfully, matching the user's register.",
+  concise: "Be terse. Lead with the answer, cut every sentence that can go.",
+  detailed: "Be thorough: explain reasoning, add caveats and worked examples.",
+  warm: "Use a warm, encouraging, human voice without being sycophantic.",
+  direct: "Be blunt and factual. No pleasantries, no hedging.",
+};
+
+const LENGTH_GUIDE: Record<string, string> = {
+  short: "Keep responses under roughly 150 words unless code or a document is requested.",
+  medium: "Aim for a focused response; expand only where it adds real information.",
+  long: "Give a complete, in-depth answer with structure.",
+};
+
+/** Owner settings, or defaults when the user never opened Settings. */
+export const getSettings = query({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) return null;
+    const row = await ctx.db
+      .query("userSettings")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .first();
+    if (!row) return { ...DEFAULT_SETTINGS, updatedAt: null as number | null };
+    return {
+      instructions: row.instructions,
+      tone: row.tone,
+      length: row.length,
+      language: row.language,
+      memoryEnabled: row.memoryEnabled,
+      defaultModelSlug: row.defaultModelSlug,
+      updatedAt: row.updatedAt as number | null,
+    };
+  },
+});
+
+export const saveSettings = mutation({
+  args: {
+    instructions: v.string(),
+    tone: v.string(),
+    length: v.string(),
+    language: v.string(),
+    memoryEnabled: v.boolean(),
+    defaultModelSlug: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const userId = await requireUser(ctx);
+    const payload = {
+      instructions: args.instructions.slice(0, 4000),
+      tone: args.tone,
+      length: args.length,
+      language: args.language.slice(0, 40),
+      memoryEnabled: args.memoryEnabled,
+      defaultModelSlug: args.defaultModelSlug.slice(0, 120),
+      updatedAt: Date.now(),
+    };
+    const existing = await ctx.db
+      .query("userSettings")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .first();
+    if (existing) {
+      await ctx.db.patch(existing._id, payload);
+      return existing._id;
+    }
+    return ctx.db.insert("userSettings", { userId, ...payload });
+  },
+});
+
+/**
+ * One block injected into every AI call: durable memory (if enabled) plus the
+ * user's own instructions and response preferences. Empty string when there is
+ * nothing to say.
+ */
+export const contextBlock = internalQuery({
+  args: { userId: v.id("users") },
+  handler: async (ctx, { userId }) => {
+    const settings = await ctx.db
+      .query("userSettings")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .first();
+    const parts: string[] = [];
+
+    const tone = settings ? TONE_GUIDE[settings.tone] : undefined;
+    const length = settings ? LENGTH_GUIDE[settings.length] : undefined;
+    if (tone || length || (settings && settings.language && settings.language !== "English")) {
+      parts.push(
+        "User response preferences (follow unless the request clearly needs otherwise):\n" +
+          [tone, length, settings ? "Reply in " + settings.language + "." : ""]
+            .filter(Boolean)
+            .join(" "),
+      );
+    }
+    if (settings?.instructions.trim()) {
+      parts.push("User's own standing instructions:\n" + settings.instructions.trim());
+    }
+
+    if (!settings || settings.memoryEnabled) {
+      const rows = await ctx.db
+        .query("memories")
+        .withIndex("by_user", (q) => q.eq("userId", userId))
+        .collect();
+      if (rows.length > 0) {
+        parts.push(
+          "Long-term memory about this user (durable facts and preferences, " +
+            "use them when relevant and never contradict them):\n" +
+            rows
+              .slice(-40)
+              .map((r) => "- " + r.text)
+              .join("\n"),
+        );
+      }
+    }
+
+    return parts.join("\n\n");
+  },
+});
+
+/** Internal: the user's saved prompts (used by nothing yet but future agents). */
+export const listPrompts = query({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) return [];
+    return ctx.db
+      .query("prompts")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .collect()
+      .then((rows) => rows.sort((a, b) => b.createdAt - a.createdAt));
+  },
+});
+
+export const savePrompt = mutation({
+  args: { title: v.string(), body: v.string(), category: v.string() },
+  handler: async (ctx, args) => {
+    const userId = await requireUser(ctx);
+    const body = args.body.trim();
+    if (!body) throw new Error("A prompt needs some text.");
+    return ctx.db.insert("prompts", {
+      userId,
+      title: args.title.trim().slice(0, 120) || body.slice(0, 60),
+      body: body.slice(0, 6000),
+      category: args.category.slice(0, 40) || "general",
+      uses: 0,
+      createdAt: Date.now(),
+    });
+  },
+});
+
+export const deletePrompt = mutation({
+  args: { id: v.id("prompts") },
+  handler: async (ctx, args) => {
+    const userId = await requireUser(ctx);
+    const row = await ctx.db.get(args.id);
+    if (!row || row.userId !== userId) throw new Error("Not found");
+    await ctx.db.delete(args.id);
+  },
+});
+
+export const markPromptUsed = mutation({
+  args: { id: v.id("prompts") },
+  handler: async (ctx, args) => {
+    const userId = await requireUser(ctx);
+    const row = await ctx.db.get(args.id);
+    if (!row || row.userId !== userId) return;
+    await ctx.db.patch(args.id, { uses: row.uses + 1 });
+  },
+});
+
+/** Full account export — real backup of every row this user owns. */
+export const exportData = query({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error("Not signed in");
+    const byUser = <T extends { userId: unknown }>(rows: T[]) => rows;
+    const tables = [
+      "conversations",
+      "messages",
+      "workspaceFiles",
+      "projects",
+      "assistants",
+      "memories",
+      "researchRuns",
+      "studioItems",
+      "documents",
+      "agentRuns",
+      "quizSets",
+      "studyAttempts",
+      "devProjects",
+      "prompts",
+    ] as const;
+    const out: Record<string, unknown> = { exportedAt: Date.now(), version: "2.27" };
+    for (const table of tables) {
+      const rows = await ctx.db
+        .query(table)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        .filter((q: any) => q.eq(q.field("userId"), userId))
+        .collect();
+      out[table] = byUser(rows as unknown as { userId: unknown }[]);
+    }
+    const settings = await ctx.db
+      .query("userSettings")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .first();
+    out.settings = settings ?? null;
+    return out;
+  },
+});
+
+/** Irreversibly deletes this account's content. The sign-in account survives. */
+export const eraseAllData = mutation({
+  args: { confirmation: v.string() },
+  handler: async (ctx, args) => {
+    const userId = await requireUser(ctx);
+    if (args.confirmation.trim().toUpperCase() !== "ERASE") {
+      throw new Error('Type ERASE to confirm.');
+    }
+    const tables = [
+      "messages",
+      "conversations",
+      "workspaceFiles",
+      "projects",
+      "assistants",
+      "memories",
+      "researchRuns",
+      "studioItems",
+      "documents",
+      "agentRuns",
+      "quizSets",
+      "studyAttempts",
+      "devProjects",
+      "prompts",
+      "userSettings",
+    ] as const;
+    let deleted = 0;
+    for (const table of tables) {
+      const rows = await ctx.db
+        .query(table)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        .filter((q: any) => q.eq(q.field("userId"), userId))
+        .collect();
+      for (const row of rows) {
+        await ctx.db.delete(row._id);
+        deleted++;
+      }
+    }
+    return deleted;
+  },
+});
+
 /** Internal: one assistant's persona, for chat. */
 export const getAssistant = internalQuery({
   args: { id: v.id("assistants") },

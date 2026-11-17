@@ -180,7 +180,7 @@ export const plan = action({
       status: "planning",
     });
 
-    const memory = await ctx.runQuery(internal.library.memoryBlock, { userId }).catch(() => "");
+    const memory = await ctx.runQuery(internal.library.contextBlock, { userId }).catch(() => "");
     const team = roster
       .map((id) => {
         const a = getAgent(id)!;
@@ -249,7 +249,7 @@ export const execute = action({
 
     await ctx.runMutation(internal.library.patchAgentRun, { id: runId, status: "running" });
 
-    const memory = await ctx.runQuery(internal.library.memoryBlock, { userId }).catch(() => "");
+    const memory = await ctx.runQuery(internal.library.contextBlock, { userId }).catch(() => "");
     const executed: ExecutedStep[] = [];
     const transcript: string[] = [];
 

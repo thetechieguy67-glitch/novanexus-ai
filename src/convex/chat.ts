@@ -370,9 +370,9 @@ export const send = action({
       .map((m) => ({ role: m.role, content: m.content }));
 
     try {
-      // Long-term memory: durable facts the user saved in the Memory module.
+      // Personal context: saved memory + custom instructions + response style.
       const memory = await ctx
-        .runQuery(internal.library.memoryBlock, { userId })
+        .runQuery(internal.library.contextBlock, { userId })
         .catch(() => "");
       const orMessages = buildMessages(history, capability, args.imageDataUrl, memory);
       const orOpts = {
