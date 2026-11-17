@@ -129,6 +129,61 @@ const schema = defineSchema(
       createdAt: v.number(),
     }).index("by_user", ["userId"]),
 
+    // ---- V2.27: agent swarm, study, dev studio, marketplace ----
+
+    agentRuns: defineTable({
+      userId: v.id("users"),
+      goal: v.string(),
+      agentIds: v.string(), // JSON string array
+      status: v.string(), // planning | awaiting_approval | running | done | error
+      plan: v.optional(v.string()), // JSON steps
+      steps: v.optional(v.string()), // JSON executed steps with outputs
+      summary: v.optional(v.string()),
+      error: v.optional(v.string()),
+      createdAt: v.number(),
+      finishedAt: v.optional(v.number()),
+    }).index("by_user", ["userId"]),
+
+    quizSets: defineTable({
+      userId: v.id("users"),
+      title: v.string(),
+      kind: v.string(), // quiz | flashcards
+      source: v.optional(v.string()),
+      items: v.string(), // JSON
+      createdAt: v.number(),
+    }).index("by_user", ["userId"]),
+
+    studyAttempts: defineTable({
+      userId: v.id("users"),
+      setId: v.id("quizSets"),
+      score: v.number(),
+      total: v.number(),
+      createdAt: v.number(),
+    })
+      .index("by_user", ["userId"])
+      .index("by_set", ["setId"]),
+
+    devProjects: defineTable({
+      userId: v.id("users"),
+      name: v.string(),
+      language: v.string(), // html | react
+      code: v.string(),
+      createdAt: v.number(),
+      updatedAt: v.number(),
+    }).index("by_user", ["userId"]),
+
+    sharedAssistants: defineTable({
+      name: v.string(),
+      emoji: v.string(),
+      systemPrompt: v.string(),
+      modelSlug: v.string(),
+      temperature: v.number(),
+      authorName: v.string(),
+      category: v.string(),
+      installs: v.number(),
+      createdAt: v.number(),
+    }).index("by_category", ["category"]),
+
     // Document intelligence: extracted text kept so you can re-ask later.
     documents: defineTable({
       userId: v.id("users"),

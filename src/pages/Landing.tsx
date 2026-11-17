@@ -84,7 +84,7 @@ export default function Landing() {
           <NovaLogo size={34} />
           <span className="text-lg font-semibold tracking-tight">NovaNexus</span>
           <Badge variant="secondary" className="rounded-full text-[10px] font-semibold tracking-wider">
-            V2.26
+            V2.27
           </Badge>
           <nav className="ml-auto flex items-center gap-1.5">
             <Button variant="ghost" asChild className="hidden min-[420px]:inline-flex">
@@ -114,14 +114,14 @@ export default function Landing() {
               {MODEL_COUNT} models · {FREE_MODEL_COUNT} free · one workspace
             </Badge>
             <h1 className="mx-auto max-w-3xl text-[2rem] font-extrabold leading-[1.12] tracking-tight sm:text-6xl">
-              <span className="text-gradient">NovaNexus AI OS</span>
+              <span className="text-gradient">NovaNexus V2.27</span>
               <br />
-              one platform. unlimited possibilities.
+              one intelligence. infinite possibilities.
             </h1>
             <p className="mx-auto mt-6 max-w-xl text-base leading-7 text-muted-foreground sm:text-lg">
-              Research, create, analyse and talk in one workspace: cited deep research, image and
-              design studio, PDF intelligence, CSV charts, voice chat, custom assistants and
-              long-term memory — across {MODEL_COUNT} models.
+              A real AI operating system: an approval-gated agent swarm, cited deep research, image
+              and design studio, PDF and CSV intelligence, voice chat, study sets, a live code
+              studio and long-term memory — across {MODEL_COUNT} models.
             </p>
             <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <Button size="lg" className="h-12 rounded-full px-7 text-base shadow-card" asChild>
@@ -152,7 +152,7 @@ export default function Landing() {
       <section className="mx-auto max-w-6xl px-4 py-20">
         <motion.div {...fadeUp} className="mx-auto max-w-2xl text-center">
           <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">
-            Ten modules, one OS
+            Fourteen modules, one OS
           </h2>
           <p className="mt-3 text-muted-foreground">
             Every module is a real, persistent workspace — not a landing-page promise. Where

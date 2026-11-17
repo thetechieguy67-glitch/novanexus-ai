@@ -1,5 +1,7 @@
 import { useAuth } from "@/hooks/use-auth";
+import { api } from "@/convex/_generated/api";
 import { NAV } from "@/lib/nav";
+import { useQuery } from "convex/react";
 import { cn } from "@/lib/utils";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -39,6 +41,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       (n) => n.label.toLowerCase().includes(q) || n.short.toLowerCase().includes(q),
     );
   }, [query]);
+
+  // Nexus Universal Search — real records from the account, not just nav.
+  const hits = useQuery(
+    api.library.universalSearch,
+    paletteOpen && query.trim().length >= 2 ? { q: query.trim() } : "skip",
+  );
 
   const go = useCallback(
     (to: string) => {
@@ -297,6 +305,35 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     )}
                   </button>
                 ))}
+                {hits && hits.length > 0 && (
+                  <>
+                    <p className="px-3 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground/60">
+                      In your workspace
+                    </p>
+                    {hits.map((h) => (
+                      <button
+                        key={h.kind + h.id}
+                        onClick={() => go(h.href)}
+                        className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors hover:bg-white/[0.06]"
+                      >
+                        <span className="rounded-md border border-white/10 bg-white/5 px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-muted-foreground">
+                          {h.kind}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm">{h.title}</span>
+                          <span className="block truncate text-[11px] text-muted-foreground">
+                            {h.sub}
+                          </span>
+                        </span>
+                      </button>
+                    ))}
+                  </>
+                )}
+                {hits && hits.length === 0 && query.trim().length >= 2 && results.length === 0 && (
+                  <p className="px-3 py-6 text-center text-xs text-muted-foreground">
+                    Nothing matches “{query}” in modules or your workspace.
+                  </p>
+                )}
               </div>
             </motion.div>
           </motion.div>

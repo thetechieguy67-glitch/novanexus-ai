@@ -25,6 +25,10 @@ const Voice = lazy(() => import("./pages/app/Voice.tsx"));
 const Assistants = lazy(() => import("./pages/app/Assistants.tsx"));
 const MemoryPage = lazy(() => import("./pages/app/Memory.tsx"));
 const Availability = lazy(() => import("./pages/app/Availability.tsx"));
+const Agents = lazy(() => import("./pages/app/Agents.tsx"));
+const Study = lazy(() => import("./pages/app/Study.tsx"));
+const DevStudio = lazy(() => import("./pages/app/DevStudio.tsx"));
+const Marketplace = lazy(() => import("./pages/app/Marketplace.tsx"));
 
 // Simple loading fallback for route transitions
 function RouteLoading() {
@@ -154,6 +158,10 @@ createRoot(document.getElementById("root")!).render(
                   ["/app/assistants", Assistants],
                   ["/app/memory", MemoryPage],
                   ["/app/availability", Availability],
+                  ["/app/agents", Agents],
+                  ["/app/study", Study],
+                  ["/app/dev", DevStudio],
+                  ["/app/marketplace", Marketplace],
                 ] as const
               ).map(([path, Page]) => (
                 <Route

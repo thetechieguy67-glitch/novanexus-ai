@@ -13,6 +13,55 @@ interface Row {
 
 const ROWS: Row[] = [
   {
+    area: "Agents",
+    feature: "Agent Swarm with approval gate",
+    state: "live",
+    detail:
+      "Exactly 12 built-in specialists. A planner writes the plan, nothing runs until you approve it, then each agent receives every prior output and a project manager merges the deliverable. 2–6 steps per run.",
+  },
+  {
+    area: "Agents",
+    feature: "Arbitrary user-defined agent swarms / self-spawning agents",
+    state: "unavailable",
+    detail:
+      "The roster is fixed at the 12 specialists; there is no agent that can create new agents or run unbounded loops. That requires sandboxed execution and budget controls that are not built.",
+  },
+  {
+    area: "Study",
+    feature: "Quiz + flashcard generation with graded attempts",
+    state: "live",
+    detail:
+      "Generated from your notes or a saved document, with an answer key produced up front. Scores are recorded per set and shown as real progress.",
+  },
+  {
+    area: "Dev",
+    feature: "Editor, sandboxed live preview, build/fix/explain/review",
+    state: "live",
+    detail:
+      "Projects are persisted. Preview runs in a sandboxed iframe; the AI actions operate on the exact document in the editor.",
+  },
+  {
+    area: "Dev",
+    feature: "Server-side execution, git, deploys, database provisioning",
+    state: "unavailable",
+    detail:
+      "There is no container runtime, git remote or deploy pipeline in this product. Generated apps run client-side and you host them yourself.",
+  },
+  {
+    area: "Search",
+    feature: "Universal search across your workspace",
+    state: "live",
+    detail:
+      "⌘K searches chats, research reports, memories, documents, studio items, agent runs, study sets and dev projects in your account.",
+  },
+  {
+    area: "Marketplace",
+    feature: "Publish and install assistants",
+    state: "live",
+    detail:
+      "Shared catalog stores persona prompts only — no executable plugins, so installing cannot run third-party code.",
+  },
+  {
     area: "Chat",
     feature: "Multi-model chat with vision, code, files",
     state: "live",
