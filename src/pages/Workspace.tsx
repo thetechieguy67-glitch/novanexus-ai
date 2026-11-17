@@ -31,6 +31,7 @@ import {
   Clapperboard,
   Code2,
   Download,
+  Sparkles,
   Eye,
   FileText,
   FolderOpen,
@@ -436,9 +437,19 @@ export default function Workspace() {
           >
             <FolderOpen className="size-4" />
           </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="ml-auto hidden h-8 gap-1.5 rounded-full px-3 text-xs lg:inline-flex"
+            onClick={() => navigate("/app")}
+            title="Open the NovaNexus OS dashboard"
+          >
+            <Sparkles className="size-3.5 text-primary" />
+            AI OS
+          </Button>
           <Badge
             variant="secondary"
-            className="ml-auto hidden h-6 rounded-full px-2.5 text-[11px] font-medium lg:flex"
+            className="hidden h-6 rounded-full px-2.5 text-[11px] font-medium lg:flex"
           >
             NovaNexus V2.26
           </Badge>

@@ -15,6 +15,17 @@ const AuthPage = lazy(() => import("./pages/Auth.tsx"));
 const Workspace = lazy(() => import("./pages/Workspace.tsx"));
 const NotFound = lazy(() => import("./pages/NotFound.tsx"));
 
+// NovaNexus OS modules
+const Dashboard = lazy(() => import("./pages/app/Dashboard.tsx"));
+const Research = lazy(() => import("./pages/app/Research.tsx"));
+const Studio = lazy(() => import("./pages/app/Studio.tsx"));
+const DataLab = lazy(() => import("./pages/app/DataLab.tsx"));
+const DocsPage = lazy(() => import("./pages/app/DocsPage.tsx"));
+const Voice = lazy(() => import("./pages/app/Voice.tsx"));
+const Assistants = lazy(() => import("./pages/app/Assistants.tsx"));
+const MemoryPage = lazy(() => import("./pages/app/Memory.tsx"));
+const Availability = lazy(() => import("./pages/app/Availability.tsx"));
+
 // Simple loading fallback for route transitions
 function RouteLoading() {
   return (
@@ -132,6 +143,29 @@ createRoot(document.getElementById("root")!).render(
                   </RequireAuth>
                 }
               />
+              {(
+                [
+                  ["/app", Dashboard],
+                  ["/app/research", Research],
+                  ["/app/studio", Studio],
+                  ["/app/data", DataLab],
+                  ["/app/docs", DocsPage],
+                  ["/app/voice", Voice],
+                  ["/app/assistants", Assistants],
+                  ["/app/memory", MemoryPage],
+                  ["/app/availability", Availability],
+                ] as const
+              ).map(([path, Page]) => (
+                <Route
+                  key={path}
+                  path={path}
+                  element={
+                    <RequireAuth>
+                      <Page />
+                    </RequireAuth>
+                  }
+                />
+              ))}
               <Route path="*" element={<NotFound />} />
             </Routes>
           </Suspense>

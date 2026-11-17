@@ -53,11 +53,16 @@ function buildMessages(
   history: { role: string; content: string }[],
   capability: ModelCapability,
   imageDataUrl?: string,
+  memory?: string,
 ): ORMessage[] {
   const msgs: ORMessage[] = [
     {
       role: "system",
-      content: SYSTEM_BASE + "\n\n" + CAPABILITY_INSTRUCTIONS[capability],
+      content:
+        SYSTEM_BASE +
+        "\n\n" +
+        CAPABILITY_INSTRUCTIONS[capability] +
+        (memory ? "\n\n" + memory : ""),
     },
   ];
 
@@ -365,7 +370,11 @@ export const send = action({
       .map((m) => ({ role: m.role, content: m.content }));
 
     try {
-      const orMessages = buildMessages(history, capability, args.imageDataUrl);
+      // Long-term memory: durable facts the user saved in the Memory module.
+      const memory = await ctx
+        .runQuery(internal.library.memoryBlock, { userId })
+        .catch(() => "");
+      const orMessages = buildMessages(history, capability, args.imageDataUrl, memory);
       const orOpts = {
         maxTokens: model?.maxTokens ?? 2048,
         temperature: model?.temperature ?? 0.7,

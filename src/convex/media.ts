@@ -324,6 +324,29 @@ async function callNvidiaImage(prompt: string): Promise<string[]> {
 // Pollinations.ai — FLUX image generation. Runs keyless, but when POLLINATIONS_KEY
 // is on file we call it through the authenticated endpoint so the backend can
 // attribute usage to your key and surface it in the image badge.
+/**
+ * Image generation without a conversation — used by the Studio module.
+ * Runs the same provider chain as chat image generation and reports which
+ * provider actually produced the pixels.
+ */
+export const generateImageDirect = action({
+  args: {
+    prompt: v.string(),
+    modelSlug: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error("Not signed in");
+    const prompt = args.prompt.trim();
+    if (!prompt) throw new Error("Describe the image you want.");
+    const result = await generateImageUrls(args.modelSlug ?? "openai/gpt-5-mini", prompt);
+    return {
+      images: result.images.map((i) => ({ url: i.url, via: i.via, model: i.model })),
+      note: result.note ?? null,
+    };
+  },
+});
+
 const POLLINATIONS_URL =
   "https://image.pollinations.ai/prompt/";
 

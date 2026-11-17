@@ -5,14 +5,20 @@ import { useAuth } from "@/hooks/use-auth";
 import {
   ArrowRight,
   AudioLines,
+  BarChart3,
+  Boxes,
   Brain,
   Clapperboard,
   Code2,
   FileText,
   Globe,
   Image as ImageIcon,
+  Mic,
+  Search,
+  ShieldCheck,
   Sparkles,
   Type,
+  Wand2,
 } from "lucide-react";
 import { Link } from "react-router";
 import { FREE_MODEL_COUNT, MODEL_CATALOG, MODEL_COUNT } from "@/lib/models";
@@ -47,14 +53,16 @@ function NovaLogo({ size = 36 }: { size?: number }) {
 }
 
 const CAPABILITIES = [
-  { icon: Type, name: "Text & Writing", desc: "Essays, posts, stories and answers in any voice." },
-  { icon: Code2, name: "Code", desc: "Write, refactor and debug across every major language." },
-  { icon: Globe, name: "Websites", desc: "Complete, self-contained sites ready to open." },
-  { icon: ImageIcon, name: "Images", desc: "Generated art with prompt-engineered quality tags." },
-  { icon: Clapperboard, name: "Video", desc: "Cinematic direction and shot-by-shot plans." },
-  { icon: AudioLines, name: "Audio", desc: "Music and sound design briefs and concepts." },
-  { icon: FileText, name: "Files", desc: "Creates real files that land in your workspace." },
-  { icon: Brain, name: "Reasoning", desc: "Deep multi-step logic, math and analysis." },
+  { icon: Type, name: "Chat", desc: `${MODEL_COUNT} models with vision, code, files and reasoning.` },
+  { icon: Search, name: "Deep Research", desc: "Agentic planner, live sources, cited reports." },
+  { icon: Wand2, name: "Studio", desc: "Images, designs, decks and full websites." },
+  { icon: BarChart3, name: "Data Lab", desc: "CSV in, charts and grounded analysis out." },
+  { icon: FileText, name: "Documents", desc: "PDF extraction and citation-backed Q&A." },
+  { icon: Mic, name: "Voice", desc: "Talk and listen, plus real translation." },
+  { icon: Boxes, name: "Assistants", desc: "Custom personas saved to your account." },
+  { icon: Brain, name: "Memory", desc: "Durable context injected into every module." },
+  { icon: Globe, name: "Websites", desc: "Self-contained HTML you download and own." },
+  { icon: ShieldCheck, name: "Honest limits", desc: "An availability page that says what is not built." },
 ];
 
 const WORKFLOW = [
@@ -65,7 +73,7 @@ const WORKFLOW = [
 
 export default function Landing() {
   const { isAuthenticated } = useAuth();
-  const primaryHref = isAuthenticated ? "/workspace" : "/auth?returnTo=%2Fworkspace";
+  const primaryHref = isAuthenticated ? "/app" : "/auth?returnTo=%2Fapp";
   const featured = MODEL_CATALOG.filter((m) => m.featured);
 
   return (
@@ -106,13 +114,14 @@ export default function Landing() {
               {MODEL_COUNT} models · {FREE_MODEL_COUNT} free · one workspace
             </Badge>
             <h1 className="mx-auto max-w-3xl text-[2rem] font-extrabold leading-[1.12] tracking-tight sm:text-6xl">
-              Meet <span className="text-gradient">NovaNexus V2.26</span>
+              <span className="text-gradient">NovaNexus AI OS</span>
               <br />
-              the AI that does everything
+              one platform. unlimited possibilities.
             </h1>
             <p className="mx-auto mt-6 max-w-xl text-base leading-7 text-muted-foreground sm:text-lg">
-              Text, images, videos, code, websites, audio and real files — every task routed
-              to a specialist model on OpenRouter, in one clean workspace.
+              Research, create, analyse and talk in one workspace: cited deep research, image and
+              design studio, PDF intelligence, CSV charts, voice chat, custom assistants and
+              long-term memory — across {MODEL_COUNT} models.
             </p>
             <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <Button size="lg" className="h-12 rounded-full px-7 text-base shadow-card" asChild>
@@ -133,7 +142,7 @@ export default function Landing() {
               </Button>
             </div>
             <p className="mt-4 text-xs text-muted-foreground">
-              Free to start · Bring your own OpenRouter key
+              Free to start · Bring your own keys · No hidden paid services
             </p>
           </motion.div>
         </div>
@@ -143,10 +152,11 @@ export default function Landing() {
       <section className="mx-auto max-w-6xl px-4 py-20">
         <motion.div {...fadeUp} className="mx-auto max-w-2xl text-center">
           <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">
-            Nine ways to create
+            Ten modules, one OS
           </h2>
           <p className="mt-3 text-muted-foreground">
-            Pick a capability, get the right pipeline. Each one is wired to models chosen for the job.
+            Every module is a real, persistent workspace — not a landing-page promise. Where
+            something needs a paid API, we say so instead of shipping a dead button.
           </p>
         </motion.div>
         <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

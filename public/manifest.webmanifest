@@ -1,11 +1,13 @@
 {
-  "name": "NovaNexus V2.26",
+  "name": "NovaNexus AI OS",
   "short_name": "NovaNexus",
-  "description": "freebuff.com application",
-  "start_url": "/",
+  "description": "One platform for research, creation, analysis and voice — powered by your own model keys.",
+  "start_url": "/app",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#000000",
+  "orientation": "any",
+  "background_color": "#07070c",
+  "theme_color": "#07070c",
   "icons": [
     {
       "src": "/logo.svg",

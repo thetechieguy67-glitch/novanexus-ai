@@ -72,6 +72,71 @@ const schema = defineSchema(
     })
       .index("by_user", ["userId"])
       .index("by_user_name", ["userId", "name"]),
+
+    // ---- NovaNexus OS: projects, assistants, memory, research, studio ----
+
+    projects: defineTable({
+      userId: v.id("users"),
+      name: v.string(),
+      emoji: v.optional(v.string()),
+      description: v.optional(v.string()),
+      color: v.optional(v.string()),
+      createdAt: v.number(),
+      updatedAt: v.number(),
+    }).index("by_user", ["userId"]),
+
+    // Custom AI assistants: a saved persona + model that can be used in chat.
+    assistants: defineTable({
+      userId: v.id("users"),
+      name: v.string(),
+      emoji: v.string(),
+      systemPrompt: v.string(),
+      modelSlug: v.string(),
+      temperature: v.number(),
+      createdAt: v.number(),
+      updatedAt: v.number(),
+    }).index("by_user", ["userId"]),
+
+    // Long-term memory: durable facts injected into every chat/agent prompt.
+    memories: defineTable({
+      userId: v.id("users"),
+      text: v.string(),
+      kind: v.optional(v.string()), // profile | preference | fact | project
+      createdAt: v.number(),
+    }).index("by_user", ["userId"]),
+
+    // Deep-research runs with the sources that were actually fetched.
+    researchRuns: defineTable({
+      userId: v.id("users"),
+      topic: v.string(),
+      depth: v.string(), // quick | standard | deep
+      status: v.string(), // running | done | error
+      queries: v.optional(v.string()), // JSON string array
+      report: v.optional(v.string()),
+      sources: v.optional(v.string()), // JSON string array of {title,url,snippet}
+      error: v.optional(v.string()),
+      createdAt: v.number(),
+      finishedAt: v.optional(v.number()),
+    }).index("by_user", ["userId"]),
+
+    // Studio output: images, designs, decks, generated sites.
+    studioItems: defineTable({
+      userId: v.id("users"),
+      kind: v.string(), // image | design | deck | site
+      title: v.string(),
+      prompt: v.string(),
+      content: v.string(),
+      createdAt: v.number(),
+    }).index("by_user", ["userId"]),
+
+    // Document intelligence: extracted text kept so you can re-ask later.
+    documents: defineTable({
+      userId: v.id("users"),
+      name: v.string(),
+      text: v.string(),
+      chars: v.number(),
+      createdAt: v.number(),
+    }).index("by_user", ["userId"]),
   },
   {
     schemaValidation: false,
