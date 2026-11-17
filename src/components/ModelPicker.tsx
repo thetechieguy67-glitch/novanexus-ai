@@ -116,9 +116,9 @@ export function ModelPicker({
         <Button
           variant="ghost"
           size="sm"
-          className="h-9 gap-2 rounded-full border border-border/70 bg-background px-3 font-medium shadow-bubble"
+          className="h-8 gap-1.5 rounded-full px-2 text-[0.79rem] font-medium text-muted-foreground shadow-none hover:bg-accent hover:text-foreground"
         >
-          <span className="size-2 rounded-full bg-gradient-to-br from-primary to-sky-400" />
+          <span className="size-1.5 rounded-full bg-gradient-to-br from-[var(--brand-blue)] to-[var(--brand-violet)]" />
           <span className="max-w-28 truncate sm:max-w-40">{current.name}</span>
           <span className="hidden text-xs text-muted-foreground sm:inline">
             · {CAPABILITY_META[current.capabilities[0]].label}

@@ -222,7 +222,7 @@ export default function Availability() {
             <Panel key={g.state} title={g.label} hint={`${rows.length} items`}>
               <ul className="space-y-2">
                 {rows.map((r) => (
-                  <li key={r.area + r.feature} className="rounded-xl border border-white/5 bg-white/[0.02] p-3">
+                  <li key={r.area + r.feature} className="rounded-xl border border-border/70 bg-secondary/30 p-3">
                     <div className="flex flex-wrap items-center gap-2">
                       <g.icon className="size-3.5 shrink-0 text-muted-foreground" />
                       <span className="text-xs font-medium">{r.feature}</span>

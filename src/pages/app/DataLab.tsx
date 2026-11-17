@@ -198,9 +198,9 @@ export default function DataLab() {
                   const f = e.dataTransfer.files?.[0];
                   if (f) void readFile(f);
                 }}
-                className="flex w-full flex-col items-center gap-1.5 rounded-xl border border-dashed border-white/15 bg-white/[0.02] px-4 py-7 text-center transition-colors hover:border-indigo-400/50"
+                className="flex w-full flex-col items-center gap-1.5 rounded-xl border border-dashed border-border bg-secondary/30 px-4 py-7 text-center transition-colors hover:border-primary/40"
               >
-                <Upload className="size-5 text-indigo-300" />
+                <Upload className="size-5 text-primary" />
                 <span className="text-xs font-medium">Choose or drop a .csv</span>
                 <span className="text-[10px] text-muted-foreground">stays on your device</span>
               </button>
@@ -232,21 +232,21 @@ export default function DataLab() {
           {parsed && (
             <Panel title="Shape">
               <dl className="grid grid-cols-2 gap-2 text-xs">
-                <div className="rounded-lg bg-white/[0.03] px-2.5 py-2">
+                <div className="rounded-lg bg-secondary/40 px-2.5 py-2">
                   <dt className="text-[10px] text-muted-foreground">rows</dt>
                   <dd className="font-mono text-sm">{parsed.rows.length}</dd>
                 </div>
-                <div className="rounded-lg bg-white/[0.03] px-2.5 py-2">
+                <div className="rounded-lg bg-secondary/40 px-2.5 py-2">
                   <dt className="text-[10px] text-muted-foreground">columns</dt>
                   <dd className="font-mono text-sm">{parsed.headers.length}</dd>
                 </div>
                 {columnStats && (
                   <>
-                    <div className="rounded-lg bg-white/[0.03] px-2.5 py-2">
+                    <div className="rounded-lg bg-secondary/40 px-2.5 py-2">
                       <dt className="text-[10px] text-muted-foreground">mean · {yKey}</dt>
                       <dd className="font-mono text-sm">{columnStats.mean.toFixed(2)}</dd>
                     </div>
-                    <div className="rounded-lg bg-white/[0.03] px-2.5 py-2">
+                    <div className="rounded-lg bg-secondary/40 px-2.5 py-2">
                       <dt className="text-[10px] text-muted-foreground">range</dt>
                       <dd className="font-mono text-sm">
                         {columnStats.min} – {columnStats.max}
@@ -281,7 +281,7 @@ export default function DataLab() {
                         className={
                           "rounded-md px-2 py-1 text-[10px] capitalize transition-colors " +
                           (chart === c
-                            ? "bg-indigo-500/20 text-indigo-200"
+                            ? "bg-primary/12 text-primary"
                             : "text-muted-foreground hover:text-foreground")
                         }
                       >
@@ -407,7 +407,7 @@ export default function DataLab() {
                     </thead>
                     <tbody>
                       {parsed.rows.slice(0, 10).map((r, i) => (
-                        <tr key={i} className="border-t border-white/5">
+                        <tr key={i} className="border-t border-border/70">
                           {parsed.headers.map((h) => (
                             <td key={h} className="max-w-[220px] truncate px-2 py-1.5 text-foreground/80">
                               {r[h]}
@@ -424,7 +424,7 @@ export default function DataLab() {
               {(analysis || busy) && (
                 <Panel title="Analysis">
                   {busy && !analysis && (
-                    <p className="text-xs text-indigo-200">Reading the numbers…</p>
+                    <p className="text-xs text-primary">Reading the numbers…</p>
                   )}
                   {analysis && <Markdown content={analysis} />}
                 </Panel>

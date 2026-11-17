@@ -150,8 +150,8 @@ export default function Study() {
                     className={
                       "flex items-center justify-center gap-1.5 rounded-lg border py-2 text-xs capitalize transition-colors " +
                       (kind === k
-                        ? "border-indigo-400/60 bg-indigo-500/15"
-                        : "border-white/10 bg-white/[0.02] text-muted-foreground")
+                        ? "border-primary/50 bg-primary/10"
+                        : "border-border bg-secondary/30 text-muted-foreground")
                     }
                   >
                     {k === "quiz" ? <GraduationCap className="size-3.5" /> : <Layers className="size-3.5" />}
@@ -195,11 +195,11 @@ export default function Study() {
             ) : (
               <div className="space-y-2">
                 <div className="grid grid-cols-2 gap-2 text-xs">
-                  <div className="rounded-lg bg-white/[0.03] px-2.5 py-2">
+                  <div className="rounded-lg bg-secondary/40 px-2.5 py-2">
                     <p className="text-[10px] text-muted-foreground">average</p>
                     <p className="font-mono text-sm">{progress.avg.toFixed(0)}%</p>
                   </div>
-                  <div className="rounded-lg bg-white/[0.03] px-2.5 py-2">
+                  <div className="rounded-lg bg-secondary/40 px-2.5 py-2">
                     <p className="text-[10px] text-muted-foreground">best</p>
                     <p className="font-mono text-sm">{progress.best.toFixed(0)}%</p>
                   </div>
@@ -207,9 +207,9 @@ export default function Study() {
                 <div className="space-y-1">
                   {attempts?.slice(0, 6).map((a) => (
                     <div key={a._id} className="flex items-center gap-2 text-[11px]">
-                      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10">
+                      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-border">
                         <div
-                          className="h-full rounded-full bg-gradient-to-r from-sky-400 to-fuchsia-500"
+                          className="h-full rounded-full bg-gradient-to-r from-[var(--brand-blue)] to-[var(--brand-violet)]"
                           style={{ width: `${a.total ? (a.score / a.total) * 100 : 0}%` }}
                         />
                       </div>
@@ -231,7 +231,7 @@ export default function Study() {
                   key={s._id}
                   className={
                     "group flex items-center gap-2 rounded-lg border px-2.5 py-2 " +
-                    (activeId === s._id ? "border-indigo-400/50 bg-indigo-500/10" : "border-white/5 bg-white/[0.02]")
+                    (activeId === s._id ? "border-primary/40 bg-primary/8" : "border-border/70 bg-secondary/30")
                   }
                 >
                   <button
@@ -254,7 +254,7 @@ export default function Study() {
                       void removeSet({ id: s._id });
                       if (activeId === s._id) setActiveId(null);
                     }}
-                    className="rounded p-1 text-muted-foreground opacity-0 hover:text-rose-300 group-hover:opacity-100"
+                    className="rounded p-1 text-muted-foreground opacity-0 hover:text-destructive group-hover:opacity-100"
                     aria-label="Delete set"
                   >
                     <Trash2 className="size-3.5" />
@@ -290,7 +290,7 @@ export default function Study() {
                 {(items as QuizItem[]).map((q, i) => {
                   const picked = answers[i];
                   return (
-                    <div key={i} className="rounded-xl border border-white/5 bg-white/[0.02] p-3">
+                    <div key={i} className="rounded-xl border border-border/70 bg-secondary/30 p-3">
                       <p className="mb-2 text-xs font-medium leading-relaxed">
                         {i + 1}. {q.question}
                       </p>
@@ -307,18 +307,18 @@ export default function Study() {
                               className={
                                 "flex w-full items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left text-[11px] transition-colors " +
                                 (isRight
-                                  ? "border-emerald-400/60 bg-emerald-500/10"
+                                  ? "border-emerald-500/40 bg-emerald-500/10"
                                   : isWrong
-                                    ? "border-rose-400/60 bg-rose-500/10"
+                                    ? "border-rose-500/40 bg-rose-500/10"
                                     : isPicked
-                                      ? "border-indigo-400/60 bg-indigo-500/10"
-                                      : "border-white/10 hover:border-white/25")
+                                      ? "border-primary/50 bg-primary/8"
+                                      : "border-border hover:border-primary/35")
                               }
                             >
                               {isRight ? (
-                                <Check className="size-3 shrink-0 text-emerald-400" />
+                                <Check className="size-3 shrink-0 text-emerald-600 dark:text-emerald-400" />
                               ) : isWrong ? (
-                                <X className="size-3 shrink-0 text-rose-400" />
+                                <X className="size-3 shrink-0 text-rose-600 dark:text-rose-400" />
                               ) : (
                                 <span className="size-3 shrink-0" />
                               )}
@@ -369,8 +369,8 @@ export default function Study() {
                     className={
                       "min-h-[110px] rounded-xl border p-3 text-left text-xs leading-relaxed transition-colors " +
                       (flipped[i]
-                        ? "border-indigo-400/50 bg-indigo-500/10"
-                        : "border-white/10 bg-white/[0.02] hover:border-white/25")
+                        ? "border-primary/40 bg-primary/8"
+                        : "border-border bg-secondary/30 hover:border-border")
                     }
                   >
                     <span className="mb-1 block text-[10px] uppercase tracking-wide text-muted-foreground">

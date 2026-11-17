@@ -225,7 +225,7 @@ export default function Voice() {
                     "relative flex w-full flex-col items-center gap-2 rounded-2xl border px-4 py-8 transition-colors " +
                     (listening
                       ? "border-rose-400/60 bg-rose-500/10"
-                      : "border-white/10 bg-white/[0.02] hover:border-indigo-400/50")
+                      : "border-border bg-secondary/30 hover:border-primary/40")
                   }
                 >
                   <span
@@ -233,7 +233,7 @@ export default function Voice() {
                       "flex size-14 items-center justify-center rounded-full bg-gradient-to-br text-white " +
                       (listening
                         ? "animate-pulse from-rose-500 to-fuchsia-600"
-                        : "from-sky-500 via-indigo-500 to-fuchsia-500")
+                        : "from-[var(--brand-blue)] to-[var(--brand-violet)]")
                     }
                   >
                     {listening ? <MicOff className="size-6" /> : <Mic className="size-6" />}
@@ -264,7 +264,7 @@ export default function Voice() {
 
           {(reply || busy) && (
             <Panel title="Response" hint={speakReplies ? "spoken aloud" : "muted"}>
-              {busy && !reply && <p className="text-xs text-indigo-200">Thinking…</p>}
+              {busy && !reply && <p className="text-xs text-primary">Thinking…</p>}
               {reply && (
                 <>
                   <p className="whitespace-pre-wrap text-sm leading-relaxed">{reply}</p>
@@ -331,7 +331,7 @@ export default function Voice() {
                 </NeonButton>
               </div>
               {translated && (
-                <div className="rounded-xl border border-white/10 bg-black/30 p-3">
+                <div className="rounded-xl border border-border bg-secondary/40 p-3">
                   <p className="whitespace-pre-wrap text-sm leading-relaxed">{translated}</p>
                   <div className="mt-2 flex gap-2">
                     <NeonButton variant="ghost" onClick={() => speak(translated)}>

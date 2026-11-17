@@ -48,16 +48,15 @@ function CodeBlock({ className, children }: { className?: string; children?: Rea
 
   return (
     <div className="nova-codeblock my-3">
-      <div className="flex items-center justify-between border-b border-white/10 px-3 py-1.5">
-        <span className="font-mono text-[11px] uppercase tracking-wider text-white/50">{lang}</span>
+      <div className="code-chrome flex items-center justify-between px-3 py-1.5">
+        <span className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-muted-foreground/80">
+          {lang}
+        </span>
         <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={() => setWrap((w) => !w)}
-            className={cn(
-              "rounded-md p-1.5 text-white/50 transition-colors hover:bg-white/10 hover:text-white",
-              wrap && "bg-white/10 text-white",
-            )}
+            className={cn("code-action rounded-md p-1.5 transition-colors", wrap && "bg-foreground/10")}
             title="Toggle word wrap"
           >
             <WrapText className="size-3.5" />
@@ -65,7 +64,7 @@ function CodeBlock({ className, children }: { className?: string; children?: Rea
           <button
             type="button"
             onClick={download}
-            className="rounded-md p-1.5 text-white/50 transition-colors hover:bg-white/10 hover:text-white"
+            className="code-action rounded-md p-1.5 transition-colors"
             title="Download snippet"
           >
             <Download className="size-3.5" />
@@ -73,7 +72,7 @@ function CodeBlock({ className, children }: { className?: string; children?: Rea
           <button
             type="button"
             onClick={copy}
-            className="flex items-center gap-1 rounded-md px-2 py-1.5 text-[11px] text-white/50 transition-colors hover:bg-white/10 hover:text-white"
+            className="code-action flex items-center gap-1 rounded-md px-2 py-1.5 text-[10.5px] transition-colors"
             title="Copy code"
           >
             {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}

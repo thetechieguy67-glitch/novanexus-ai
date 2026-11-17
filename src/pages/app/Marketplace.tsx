@@ -47,7 +47,7 @@ export default function Marketplace() {
             {AGENTS.map((a) => (
               <div
                 key={a.id}
-                className="rounded-xl border border-white/10 bg-white/[0.03] p-3 transition-colors hover:border-indigo-400/30"
+                className="rounded-xl border border-border bg-card/70 p-3 transition-colors hover:border-primary/30"
               >
                 <div className="flex items-center gap-2">
                   <span className="text-lg">{a.emoji}</span>
@@ -57,7 +57,7 @@ export default function Marketplace() {
                   </div>
                 </div>
                 <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">{a.blurb}</p>
-                <p className="mt-1.5 truncate font-mono text-[10px] text-indigo-300/80">{a.modelSlug}</p>
+                <p className="mt-1.5 truncate font-mono text-[10px] text-primary/80">{a.modelSlug}</p>
               </div>
             ))}
           </div>
@@ -102,7 +102,7 @@ export default function Marketplace() {
             )}
             <div className="grid gap-2 sm:grid-cols-2">
               {shared?.map((s) => (
-                <div key={s._id} className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+                <div key={s._id} className="rounded-xl border border-border bg-card/70 p-3">
                   <div className="flex items-center gap-2">
                     <span className="text-lg">{s.emoji}</span>
                     <div className="min-w-0 flex-1">
@@ -142,7 +142,7 @@ export default function Marketplace() {
               { label: "vendors", value: VENDOR_COUNT },
               { label: "agents", value: AGENTS.length },
             ].map((s) => (
-              <div key={s.label} className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5">
+              <div key={s.label} className="rounded-xl border border-border bg-card/70 px-3 py-2.5">
                 <p className="text-lg font-semibold">{s.value}</p>
                 <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{s.label}</p>
               </div>

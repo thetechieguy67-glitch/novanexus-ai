@@ -140,8 +140,8 @@ export default function Agents() {
                         className={
                           "flex items-center gap-1.5 rounded-full border px-2 py-1 text-[11px] transition-colors " +
                           (on
-                            ? "border-indigo-400/60 bg-indigo-500/15 text-foreground"
-                            : "border-white/10 bg-white/[0.02] text-muted-foreground hover:text-foreground")
+                            ? "border-primary/50 bg-primary/10 text-foreground"
+                            : "border-border bg-secondary/30 text-muted-foreground hover:text-foreground")
                         }
                       >
                         <span>{a.emoji}</span>
@@ -170,7 +170,7 @@ export default function Agents() {
                     setSelected(t.agents);
                     setRunId(null);
                   }}
-                  className="flex w-full items-center gap-2 rounded-lg border border-white/5 bg-white/[0.02] px-2.5 py-2 text-left transition-colors hover:border-indigo-400/30"
+                  className="flex w-full items-center gap-2 rounded-lg border border-border/70 bg-secondary/30 px-2.5 py-2 text-left transition-colors hover:border-primary/40"
                 >
                   <span>{t.emoji}</span>
                   <span className="min-w-0 flex-1">
@@ -193,8 +193,8 @@ export default function Agents() {
                   className={
                     "group flex items-center gap-2 rounded-lg border px-2.5 py-2 " +
                     (runId === r._id
-                      ? "border-indigo-400/50 bg-indigo-500/10"
-                      : "border-white/5 bg-white/[0.02]")
+                      ? "border-primary/40 bg-primary/8"
+                      : "border-border/70 bg-secondary/30")
                   }
                 >
                   <button onClick={() => setRunId(r._id)} className="min-w-0 flex-1 text-left">
@@ -272,8 +272,8 @@ export default function Agents() {
                   </div>
                 )}
                 {run.status === "running" && (
-                  <p className="mt-3 flex items-center gap-2 text-xs text-indigo-200">
-                    <span className="size-1.5 animate-pulse rounded-full bg-indigo-400" />
+                  <p className="mt-3 flex items-center gap-2 text-xs text-primary">
+                    <span className="size-1.5 animate-pulse rounded-full bg-primary" />
                     Agents are working sequentially — outputs stream in below.
                   </p>
                 )}
@@ -288,7 +288,7 @@ export default function Agents() {
                       return (
                         <li
                           key={i}
-                          className="flex gap-2.5 rounded-xl border border-white/5 bg-white/[0.02] p-2.5"
+                          className="flex gap-2.5 rounded-xl border border-border/70 bg-secondary/30 p-2.5"
                         >
                           <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500/30 to-fuchsia-500/20 text-[10px] font-semibold">
                             {i + 1}
@@ -306,7 +306,7 @@ export default function Agents() {
                             </p>
                           </div>
                           {done ? (
-                            <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-400" />
+                            <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
                           ) : run.status === "done" ? (
                             <CircleDashed className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
                           ) : (
@@ -349,7 +349,7 @@ export default function Agents() {
 
               {run.status === "error" && (
                 <Panel title="Run failed">
-                  <div className="flex items-center gap-2 text-xs text-rose-200">
+                  <div className="flex items-center gap-2 text-xs text-destructive">
                     <XCircle className="size-4" /> {run.error ?? "Unknown error"}
                   </div>
                 </Panel>

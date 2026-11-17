@@ -92,8 +92,8 @@ export default function Research() {
                     className={
                       "rounded-lg border px-2.5 py-1.5 text-left text-[11px] transition-colors " +
                       (depth === d.id
-                        ? "border-indigo-400/60 bg-indigo-500/15 text-foreground"
-                        : "border-white/10 bg-white/[0.02] text-muted-foreground hover:text-foreground")
+                        ? "border-primary/50 bg-primary/10 text-foreground"
+                        : "border-border bg-secondary/30 text-muted-foreground hover:text-foreground")
                     }
                   >
                     <span className="block font-medium">{d.label}</span>
@@ -124,8 +124,8 @@ export default function Research() {
                   className={
                     "group flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left transition-colors " +
                     (openId === r._id
-                      ? "border-indigo-400/50 bg-indigo-500/10"
-                      : "border-white/5 bg-white/[0.02] hover:border-white/15")
+                      ? "border-primary/40 bg-primary/8"
+                      : "border-border/70 bg-secondary/30 hover:border-border")
                   }
                 >
                   <button onClick={() => setOpenId(r._id)} className="min-w-0 flex-1 text-left">
@@ -199,8 +199,8 @@ export default function Research() {
 
                   {open.status === "running" && (
                     <div className="space-y-2">
-                      <div className="flex items-center gap-2 text-xs text-indigo-200">
-                        <span className="size-1.5 animate-pulse rounded-full bg-indigo-400" />
+                      <div className="flex items-center gap-2 text-xs text-primary">
+                        <span className="size-1.5 animate-pulse rounded-full bg-primary" />
                         Planning queries and reading sources…
                       </div>
                       {open.queries && (
@@ -208,7 +208,7 @@ export default function Research() {
                           {(JSON.parse(open.queries) as string[]).map((q) => (
                             <span
                               key={q}
-                              className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] text-muted-foreground"
+                              className="rounded-full border border-border bg-secondary/60 px-2 py-0.5 text-[10px] text-muted-foreground"
                             >
                               {q}
                             </span>
@@ -239,7 +239,7 @@ export default function Research() {
                             href={s.url}
                             target="_blank"
                             rel="noreferrer"
-                            className="truncate text-indigo-300 underline-offset-2 hover:underline"
+                            className="truncate text-primary underline-offset-2 hover:underline"
                           >
                             {s.title}
                           </a>

@@ -16,21 +16,24 @@ export function PageHeader({
   actions?: React.ReactNode;
 }) {
   return (
-    <div className="border-b border-white/10 bg-gradient-to-b from-white/[0.03] to-transparent px-4 py-7 sm:px-8">
+    <div className="border-b border-border/70 bg-gradient-to-b from-card/40 to-transparent px-4 py-8 sm:px-8">
       <div className="mx-auto flex w-full max-w-6xl flex-wrap items-start gap-4">
         <div className="min-w-0 flex-1">
-          <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-indigo-400/80">
+          <p className="mb-1.5 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground/80">
+            <span className="brand-rule h-px w-6" />
             {eyebrow}
           </p>
-          <h1 className="flex items-center gap-2.5 text-2xl font-semibold tracking-tight sm:text-3xl">
+          <h1 className="flex items-center gap-2.5 text-[1.6rem] font-semibold leading-tight tracking-[-0.02em] sm:text-[1.9rem]">
             {Icon && (
-              <span className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 via-indigo-500 to-fuchsia-500 text-white shadow-lg shadow-indigo-900/40">
-                <Icon className="size-5" />
+              <span className="brand-chip flex size-9 items-center justify-center rounded-xl border border-border/60 text-primary">
+                <Icon className="size-[18px]" strokeWidth={1.9} />
               </span>
             )}
             {title}
           </h1>
-          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">{subtitle}</p>
+          <p className="mt-2.5 max-w-2xl text-[0.84rem] leading-relaxed text-muted-foreground">
+            {subtitle}
+          </p>
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
@@ -52,16 +55,13 @@ export function Panel({
   actions?: React.ReactNode;
 }) {
   return (
-    <section
-      className={cn(
-        "rounded-2xl border border-white/10 bg-white/[0.03] p-4 backdrop-blur-sm sm:p-5",
-        className,
-      )}
-    >
+    <section className={cn("nv-panel rounded-2xl p-4 sm:p-5", className)}>
       {(title || actions) && (
         <div className="mb-3 flex items-center gap-2">
-          {title && <h2 className="text-sm font-semibold tracking-tight">{title}</h2>}
-          {hint && <span className="text-[11px] text-muted-foreground">{hint}</span>}
+          {title && (
+            <h2 className="text-[0.84rem] font-semibold tracking-[-0.01em]">{title}</h2>
+          )}
+          {hint && <span className="text-[11px] text-muted-foreground/80">{hint}</span>}
           {actions && <div className="ml-auto flex items-center gap-1.5">{actions}</div>}
         </div>
       )}
@@ -89,19 +89,19 @@ export function NeonButton({
 }) {
   return (
     <motion.button
-      whileTap={{ scale: 0.97 }}
+      whileTap={{ scale: 0.985 }}
       type={type}
       onClick={onClick}
       disabled={disabled || loading}
       className={cn(
-        "inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition-all disabled:cursor-not-allowed disabled:opacity-50",
+        "inline-flex items-center justify-center gap-2 rounded-xl px-3.5 py-2 text-[0.82rem] font-medium transition-all disabled:cursor-not-allowed disabled:opacity-50",
         variant === "primary"
-          ? "bg-gradient-to-r from-sky-500 via-indigo-500 to-fuchsia-500 text-white shadow-lg shadow-indigo-900/40 hover:shadow-indigo-700/50"
-          : "border border-white/10 bg-white/[0.04] text-foreground hover:border-indigo-400/40",
+          ? "bg-gradient-to-r from-[var(--brand-blue)] to-[var(--brand-violet)] text-white shadow-float hover:brightness-[1.06]"
+          : "nv-row text-foreground hover:border-border",
         className,
       )}
     >
-      {loading && <Loader2 className="size-4 animate-spin" />}
+      {loading && <Loader2 className="size-3.5 animate-spin" />}
       {children}
     </motion.button>
   );
@@ -119,8 +119,8 @@ export function Field({
   return (
     <label className="block space-y-1.5">
       <span className="flex items-baseline gap-2">
-        <span className="text-xs font-medium text-foreground/90">{label}</span>
-        {hint && <span className="text-[11px] text-muted-foreground">{hint}</span>}
+        <span className="text-[11.5px] font-medium text-foreground/85">{label}</span>
+        {hint && <span className="text-[11px] text-muted-foreground/80">{hint}</span>}
       </span>
       {children}
     </label>
@@ -128,7 +128,7 @@ export function Field({
 }
 
 export const inputClass =
-  "w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 focus:border-indigo-400/60 focus:ring-2 focus:ring-indigo-500/20";
+  "nv-field w-full rounded-xl px-3 py-2 text-[0.84rem] text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 focus:border-primary/45 focus:ring-2 focus:ring-primary/10";
 
 export function Empty({
   icon: Icon,
@@ -140,11 +140,11 @@ export function Empty({
   body: string;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-white/10 px-6 py-14 text-center">
-      <span className="mb-3 flex size-11 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500/20 to-fuchsia-500/10 text-indigo-300">
-        <Icon className="size-5" />
+    <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border px-6 py-14 text-center">
+      <span className="brand-chip mb-3 flex size-11 items-center justify-center rounded-2xl border border-border/60 text-primary">
+        <Icon className="size-5" strokeWidth={1.8} />
       </span>
-      <p className="text-sm font-medium">{title}</p>
+      <p className="font-display text-[0.98rem]">{title}</p>
       <p className="mt-1 max-w-md text-xs leading-relaxed text-muted-foreground">{body}</p>
     </div>
   );
@@ -158,15 +158,15 @@ export function Badge({
   tone?: "default" | "live" | "warn" | "muted";
 }) {
   const tones = {
-    default: "border-indigo-400/30 bg-indigo-500/10 text-indigo-200",
-    live: "border-emerald-400/30 bg-emerald-500/10 text-emerald-200",
-    warn: "border-amber-400/30 bg-amber-500/10 text-amber-200",
-    muted: "border-white/10 bg-white/5 text-muted-foreground",
+    default: "border-primary/25 bg-primary/8 text-primary",
+    live: "border-emerald-600/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+    warn: "border-amber-600/25 bg-amber-500/10 text-amber-700 dark:text-amber-300",
+    muted: "border-border bg-secondary text-muted-foreground",
   } as const;
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide",
+        "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[9.5px] font-medium uppercase tracking-[0.08em]",
         tones[tone],
       )}
     >
@@ -177,7 +177,7 @@ export function Badge({
 
 export function ErrorNote({ message }: { message: string }) {
   return (
-    <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs leading-relaxed text-rose-200">
+    <div className="rounded-xl border border-destructive/25 bg-destructive/8 px-3 py-2 text-xs leading-relaxed text-destructive">
       {message}
     </div>
   );

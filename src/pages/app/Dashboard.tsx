@@ -65,7 +65,7 @@ export default function Dashboard() {
             <Link
               key={s.label}
               to={s.to}
-              className="group rounded-2xl border border-white/10 bg-gradient-to-br from-white/[0.05] to-transparent p-3.5 transition-all hover:-translate-y-0.5 hover:border-indigo-400/40"
+              className="group nv-panel rounded-2xl p-3.5 transition-all hover:-translate-y-0.5 hover:border-primary/30"
             >
               <p className="text-2xl font-semibold tracking-tight">{s.value}</p>
               <p className="mt-0.5 flex items-center gap-1 text-[10px] uppercase tracking-wide text-muted-foreground">
@@ -83,9 +83,9 @@ export default function Dashboard() {
                 <Link
                   key={n.to}
                   to={n.to}
-                  className="flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-white/[0.05] hover:text-foreground"
+                  className="flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                 >
-                  <span className={`flex size-6 items-center justify-center rounded-md bg-gradient-to-br ${n.accent} text-white`}>
+                  <span className={`flex size-6 items-center justify-center rounded-md border border-border/70 bg-secondary text-primary`}>
                     <n.icon className="size-3.5" />
                   </span>
                   <span className="flex-1">{n.label}</span>
@@ -104,7 +104,7 @@ export default function Dashboard() {
                   <li key={r._id}>
                     <Link
                       to="/app/research"
-                      className="block rounded-lg px-2 py-1.5 text-xs transition-colors hover:bg-white/[0.05]"
+                      className="block rounded-lg px-2 py-1.5 text-xs transition-colors hover:bg-accent"
                     >
                       <span className="block truncate">{r.topic}</span>
                       <span className="text-[10px] text-muted-foreground">
@@ -126,7 +126,7 @@ export default function Dashboard() {
                   <li key={c._id}>
                     <Link
                       to="/workspace"
-                      className="block truncate rounded-lg px-2 py-1.5 text-xs transition-colors hover:bg-white/[0.05]"
+                      className="block truncate rounded-lg px-2 py-1.5 text-xs transition-colors hover:bg-accent"
                     >
                       {c.title}
                     </Link>
@@ -164,7 +164,7 @@ export default function Dashboard() {
               {projects?.map((p) => (
                 <div
                   key={p._id}
-                  className="group flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5"
+                  className="group flex items-center gap-2 rounded-xl border border-border bg-card/70 px-3 py-2.5"
                 >
                   <span className="text-lg">{p.emoji}</span>
                   <div className="min-w-0 flex-1">
@@ -175,7 +175,7 @@ export default function Dashboard() {
                   </div>
                   <button
                     onClick={() => void deleteProject({ id: p._id })}
-                    className="rounded p-1 text-muted-foreground opacity-0 hover:text-rose-300 group-hover:opacity-100"
+                    className="rounded p-1 text-muted-foreground opacity-0 hover:text-destructive group-hover:opacity-100"
                     aria-label="Delete project"
                   >
                     <Trash2 className="size-3.5" />

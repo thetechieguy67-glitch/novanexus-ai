@@ -25,6 +25,8 @@ import {
   type ModelCapability,
 } from "@/lib/models";
 import { cn } from "@/lib/utils";
+import { NovaMark } from "@/components/NovaLogo";
+import { useNovaTheme } from "@/lib/theme";
 import {
   Brain,
   ChevronsUpDown,
@@ -43,17 +45,43 @@ import {
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
+  Paperclip,
   Pin,
   Plus,
   Search,
   Send,
   SquareArrowOutUpRight,
   Sun,
+  Upload,
   Trash2,
   Type,
   Users,
   Volume2,
+  X,
 } from "lucide-react";
+
+/** Text extraction used by the chat attachment menu (PDF pages + plain text). */
+async function extractDocument(file: File): Promise<string> {
+  const isPdf = file.name.toLowerCase().endsWith(".pdf") || file.type === "application/pdf";
+  if (!isPdf) return file.text();
+  const pdfjs = await import("pdfjs-dist");
+  const worker = await import("pdfjs-dist/build/pdf.worker.min.mjs?url");
+  pdfjs.GlobalWorkerOptions.workerSrc = (worker as { default: string }).default;
+  const data = new Uint8Array(await file.arrayBuffer());
+  const doc = await pdfjs.getDocument({ data }).promise;
+  const chunks: string[] = [];
+  for (let i = 1; i <= Math.min(doc.numPages, 40); i++) {
+    const page = await doc.getPage(i);
+    const content = await page.getTextContent();
+    const text = content.items
+      .map((it) => ("str" in it ? it.str : ""))
+      .join(" ")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (text) chunks.push(`--- page ${i} ---\n${text}`);
+  }
+  return chunks.join("\n\n");
+}
 
 const CAP_ICONS: Record<ModelCapability, typeof Type> = {
   text: Type,
@@ -90,16 +118,11 @@ export default function Workspace() {
   const [capability, setCapability] = useState<ModelCapability>("text");
   const [search, setSearch] = useState("");
   const [statsOpen, setStatsOpen] = useState(false);
-  const [theme, setTheme] = useState<"light" | "dark">(() =>
-    typeof window !== "undefined" && localStorage.getItem("nova-theme") === "dark"
-      ? "dark"
-      : "light",
-  );
-
-  useEffect(() => {
-    document.documentElement.classList.toggle("dark", theme === "dark");
-    localStorage.setItem("nova-theme", theme);
-  }, [theme]);
+  const { theme, toggle: toggleTheme } = useNovaTheme();
+  const [attachment, setAttachment] = useState<{ name: string; text: string } | null>(null);
+  const [attaching, setAttaching] = useState(false);
+  const [attachOpen, setAttachOpen] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const conversations = useQuery(api.conversations.list, {});
   const messages = useQuery(
@@ -144,9 +167,31 @@ export default function Workspace() {
       : conversations;
   }, [conversations, search]);
 
+    async function attachFile(file: File) {
+    setAttaching(true);
+    try {
+      const extracted = await extractDocument(file);
+      if (!extracted.trim()) throw new Error("No readable text in that file.");
+      setAttachment({ name: file.name, text: extracted });
+      toast.success(`${file.name} attached`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not read that file");
+    } finally {
+      setAttaching(false);
+      setAttachOpen(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  }
+
   const handleSend = async () => {
-    const text = input.trim();
+    const typed = input.trim();
+    const text = (
+      attachment
+        ? `${typed || "Read this file and tell me what matters."}\n\nAttached file "${attachment.name}":\n\`\`\`\n${attachment.text.slice(0, 24_000)}\n\`\`\``
+        : typed
+    ).trim();
     if (!text) return;
+
     let convId = activeId;
     try {
       if (!convId) {
@@ -154,6 +199,7 @@ export default function Workspace() {
         setActiveId(convId);
       }
       setInput("");
+      setAttachment(null);
       if (capability === "image") {
         await sendImage({ conversationId: convId, message: text, modelSlug });
       } else if (capability === "video") {
@@ -168,7 +214,7 @@ export default function Workspace() {
       }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to send message");
-      setInput(text);
+      setInput(typed);
       convId === null && setActiveId(null);
     }
     void convId;
@@ -230,7 +276,7 @@ export default function Workspace() {
     const conv = conversations?.find((c) => c._id === activeId);
     const lines = [
       `# ${conv?.title ?? "NovaNexus chat"}`,
-      `*Exported from NovaNexus V2.26 · ${new Date().toLocaleString()}*`,
+      `*Exported from NovaNexus V2.27 · ${new Date().toLocaleString()}*`,
       ...messages.map((m) =>
         m.role === "user"
           ? `## 🧑 You\n\n${m.content}`
@@ -259,6 +305,7 @@ export default function Workspace() {
     <>
       <StatsDialog open={statsOpen} onOpenChange={setStatsOpen} />
       <div className="flex h-dvh overflow-hidden bg-background text-foreground">
+        <div className="bg-aurora pointer-events-none fixed inset-0 -z-10" />
       {/* Desktop sidebar */}
       <SidebarContent
         collapsed={collapsed}
@@ -284,7 +331,7 @@ export default function Workspace() {
         onSignOut={handleSignOut}
         onOpenStats={() => setStatsOpen(true)}
         theme={theme}
-        onToggleTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
+        onToggleTheme={toggleTheme}
         searchResults={searchResults}
       />
 
@@ -321,7 +368,7 @@ export default function Workspace() {
             onSignOut={handleSignOut}
             onOpenStats={() => setStatsOpen(true)}
             theme={theme}
-            onToggleTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
+            onToggleTheme={toggleTheme}
             searchResults={searchResults}
             inSheet
           />
@@ -373,7 +420,7 @@ export default function Workspace() {
             )}
           </Button>
           <Separator orientation="vertical" className="h-5" />
-          <ModelPicker value={modelSlug} onChange={setModelSlug} />
+          <span className="hidden text-[0.82rem] font-medium sm:inline">Chat</span>
 
           <Popover>
             <PopoverTrigger asChild>
@@ -447,11 +494,11 @@ export default function Workspace() {
             <Sparkles className="size-3.5 text-primary" />
             AI OS
           </Button>
-          <Badge
+                      <Badge
             variant="secondary"
-            className="hidden h-6 rounded-full px-2.5 text-[11px] font-medium lg:flex"
+            className="hidden h-6 rounded-full border border-border/70 px-2.5 text-[10px] font-medium tracking-[0.06em] text-muted-foreground lg:flex"
           >
-            NovaNexus V2.26
+            V2.27
           </Badge>
         </header>
 
@@ -483,10 +530,39 @@ export default function Workspace() {
               </div>
             </div>
 
-            {/* Composer */}
-            <div className="shrink-0 border-t bg-background/70 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur sm:px-4 sm:pb-4">
-              <div className="mx-auto w-full max-w-3xl">
-                <div className="rounded-2xl border bg-card p-2 shadow-card transition-colors focus-within:border-primary/40">
+            {/* Composer — floats over the conversation */}
+            <div className="relative shrink-0 px-3 pb-[max(0.9rem,env(safe-area-inset-bottom))] pt-2 sm:px-4">
+              <div className="pointer-events-none absolute -inset-x-2 bottom-0 top-[-3.5rem] bg-gradient-to-t from-background via-background/90 to-transparent" />
+              <div className="relative mx-auto w-full max-w-3xl">
+                <div className="rounded-[26px] border border-border bg-card/95 p-2.5 shadow-float backdrop-blur-xl transition-all focus-within:border-primary/35 focus-within:shadow-pop">
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".pdf,.txt,.md,.csv,.json,.ts,.tsx,.js,.html,.css"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) void attachFile(f);
+                    }}
+                  />
+
+                  {attachment && (
+                    <div className="mb-1.5 ml-1 flex items-center gap-2 rounded-xl border border-border bg-secondary/60 px-2.5 py-1.5">
+                      <FileText className="size-3.5 shrink-0 text-primary" />
+                      <span className="min-w-0 flex-1 truncate text-[11px]">{attachment.name}</span>
+                      <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
+                        {(attachment.text.length / 1000).toFixed(1)}k
+                      </span>
+                      <button
+                        onClick={() => setAttachment(null)}
+                        className="rounded-md p-0.5 text-muted-foreground hover:text-foreground"
+                        aria-label="Remove attachment"
+                      >
+                        <X className="size-3.5" />
+                      </button>
+                    </div>
+                  )}
+
                   <Textarea
                     ref={taRef}
                     value={input}
@@ -510,20 +586,88 @@ export default function Workspace() {
                                 ? "Describe the file to create (include a filename)…"
                                 : "Message NovaNexus…"
                     }
-                    className="min-h-[52px] resize-none border-0 bg-transparent px-3 py-2 text-base shadow-none focus-visible:ring-0 sm:text-[0.925rem]"
-                    rows={2}
+                    className="max-h-56 min-h-[44px] resize-none border-0 bg-transparent px-2.5 py-1.5 text-[0.95rem] leading-relaxed shadow-none focus-visible:ring-0"
+                    rows={1}
                   />
-                  <div className="flex items-center justify-between px-1 pb-1">
-                    <p className="hidden text-[11px] text-muted-foreground sm:block">
-                      {capability === "image" || capability === "video"
-                        ? "Runs a dedicated generation pipeline"
-                        : "Enter to send · Shift+Enter for a new line"}
+
+                  <div className="flex items-center gap-1 px-0.5 pt-1">
+                    <Popover open={attachOpen} onOpenChange={setAttachOpen}>
+                      <PopoverTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="size-8 rounded-full text-muted-foreground hover:text-foreground"
+                          title="Attach a document"
+                        >
+                          <Paperclip className="size-4" />
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent align="start" side="top" className="w-72 p-1.5 shadow-pop">
+                        <p className="px-2.5 py-1.5 text-[9.5px] font-semibold uppercase tracking-[0.16em] text-muted-foreground/70">
+                          Attach context
+                        </p>
+                        <button
+                          onClick={() => fileInputRef.current?.click()}
+                          disabled={attaching}
+                          className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[0.82rem] transition-colors hover:bg-accent disabled:opacity-50"
+                        >
+                          <Upload className="size-3.5 text-primary" />
+                          <span className="min-w-0 flex-1">
+                            <span className="block">Upload from device</span>
+                            <span className="block text-[10px] text-muted-foreground">
+                              PDF, markdown, CSV or source text
+                            </span>
+                          </span>
+                        </button>
+                        {files && files.filter((f) => f.language !== "image").length > 0 && (
+                          <>
+                            <div className="my-1.5 h-px bg-border" />
+                            <p className="px-2.5 pb-1 text-[9.5px] font-semibold uppercase tracking-[0.16em] text-muted-foreground/70">
+                              Workspace files
+                            </p>
+                            <div className="max-h-48 overflow-y-auto">
+                              {files
+                                .filter((f) => f.language !== "image")
+                                .slice(0, 8)
+                                .map((f) => (
+                                  <button
+                                    key={f._id}
+                                    onClick={() => {
+                                      setAttachment({ name: f.name, text: f.content });
+                                      setAttachOpen(false);
+                                    }}
+                                    className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[0.8rem] transition-colors hover:bg-accent"
+                                  >
+                                    <FileText className="size-3.5 shrink-0 text-muted-foreground" />
+                                    <span className="min-w-0 flex-1 truncate">{f.name}</span>
+                                  </button>
+                                ))}
+                            </div>
+                          </>
+                        )}
+                        <div className="my-1.5 h-px bg-border" />
+                        <p className="px-2.5 pb-1.5 text-[10px] leading-relaxed text-muted-foreground/80">
+                          Text is extracted and sent with your message — nothing is uploaded to a
+                          third party.
+                        </p>
+                      </PopoverContent>
+                    </Popover>
+
+                    <ModelPicker value={modelSlug} onChange={setModelSlug} />
+
+                    <p className="ml-auto hidden pr-1 text-[10.5px] text-muted-foreground/70 sm:block">
+                      {attaching
+                        ? "Reading file…"
+                        : capability === "image" || capability === "video"
+                          ? "Dedicated generation pipeline"
+                          : "Enter to send"}
                     </p>
                     <Button
                       size="icon"
-                      className="size-9 rounded-full"
-                      disabled={!input.trim() || messages === undefined}
+                      className="size-9 rounded-full shadow-float"
+                      disabled={(!input.trim() && !attachment) || messages === undefined}
                       onClick={() => void handleSend()}
+                      aria-label="Send message"
                     >
                       <Send className="size-4" />
                     </Button>
@@ -590,8 +734,8 @@ function SidebarContent(props: {
 
   if (props.collapsed) {
     return (
-      <div className="hidden h-full w-[68px] shrink-0 flex-col items-center gap-2 border-r bg-sidebar py-3 md:flex">
-        <NovaMark />
+      <div className="hidden h-full w-[68px] shrink-0 flex-col items-center gap-2 border-r border-sidebar-border/70 bg-sidebar py-3 md:flex">
+        <NovaMark size={30} />
         <Button variant="ghost" size="icon" className="size-9 rounded-xl" onClick={props.onCreate}>
           <Plus className="size-4" />
         </Button>
@@ -611,7 +755,7 @@ function SidebarContent(props: {
   return (
     <div
       className={cn(
-        "h-full w-72 shrink-0 flex-col bg-sidebar",
+        "h-full w-72 shrink-0 flex-col border-r border-sidebar-border/70 bg-sidebar",
         props.inSheet ? "flex" : "hidden md:flex",
       )}
     >
@@ -621,11 +765,13 @@ function SidebarContent(props: {
           props.inSheet && "pr-12",
         )}
       >
-        <NovaMark />
+        <NovaMark size={32} />
         <div className="min-w-0">
-          <p className="truncate text-sm font-semibold leading-tight">NovaNexus</p>
-          <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-            V2.26
+          <p className="truncate text-[0.9rem] font-semibold leading-tight tracking-[-0.012em]">
+            Nova<span className="font-normal text-muted-foreground">Nexus</span>
+          </p>
+          <p className="mt-0.5 text-[9px] font-medium uppercase tracking-[0.22em] text-muted-foreground/80">
+            V2.27
           </p>
         </div>
         <Button
@@ -849,25 +995,6 @@ function ConversationRow({
   );
 }
 
-function NovaMark() {
-  return (
-    <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-sky-500 text-primary-foreground shadow-bubble">
-      <svg
-        width="18"
-        height="18"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z" />
-      </svg>
-    </div>
-  );
-}
-
 function UserAvatar({
   user,
 }: {
@@ -892,10 +1019,8 @@ function WelcomeState({ onPick }: { onPick: (text: string) => void }) {
   ];
   return (
     <div className="flex flex-col items-center pb-10 pt-6 text-center sm:pb-16 sm:pt-10">
-      <div className="speaking-pulse flex size-14 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-sky-500 text-primary-foreground shadow-card">
-        <NovaMarkSvg />
-      </div>
-      <h1 className="mt-5 text-2xl font-bold tracking-tight">
+      <NovaMark size={54} glow />
+      <h1 className="font-display mt-6 text-[1.85rem] leading-tight tracking-[-0.02em]">
         Welcome to <span className="text-gradient">NovaNexus</span>
       </h1>
       <p className="mt-1 text-sm text-muted-foreground">
@@ -907,7 +1032,7 @@ function WelcomeState({ onPick }: { onPick: (text: string) => void }) {
             key={s.title}
             type="button"
             onClick={() => onPick(s.text)}
-            className="group rounded-2xl border bg-card p-3.5 text-left shadow-bubble transition-all hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-card"
+            className="group rounded-2xl border border-border bg-card p-3.5 text-left shadow-bubble transition-all hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-card"
           >
             <div className="flex items-center gap-2">
               <s.icon className="size-4 text-primary" />
@@ -921,19 +1046,4 @@ function WelcomeState({ onPick }: { onPick: (text: string) => void }) {
   );
 }
 
-function NovaMarkSvg() {
-  return (
-    <svg
-      width="22"
-      height="22"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z" />
-    </svg>
-  );
-}
+

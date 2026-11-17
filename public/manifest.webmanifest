@@ -1,13 +1,13 @@
 {
   "name": "NovaNexus AI OS",
   "short_name": "NovaNexus",
-  "description": "One platform for research, creation, analysis and voice — powered by your own model keys.",
+  "description": "An AI operating system: agent swarm, research, studio, documents, voice, study and a live code studio — warm ivory by day, deep charcoal by night.",
   "start_url": "/app",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#07070c",
-  "theme_color": "#07070c",
+  "background_color": "#fbf9f4",
+  "theme_color": "#5b4bc4",
   "icons": [
     {
       "src": "/logo.svg",

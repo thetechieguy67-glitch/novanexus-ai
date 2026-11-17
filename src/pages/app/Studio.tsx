@@ -157,8 +157,8 @@ export default function Studio() {
                     className={
                       "flex flex-col items-center gap-1 rounded-lg border px-1 py-2 text-[10px] transition-colors " +
                       (kind === k.id
-                        ? "border-indigo-400/60 bg-indigo-500/15 text-foreground"
-                        : "border-white/10 bg-white/[0.02] text-muted-foreground hover:text-foreground")
+                        ? "border-primary/50 bg-primary/10 text-foreground"
+                        : "border-border bg-secondary/30 text-muted-foreground hover:text-foreground")
                     }
                   >
                     <k.icon className="size-4" />
@@ -263,9 +263,9 @@ export default function Studio() {
               {items?.map((it) => (
                 <div
                   key={it._id}
-                  className="group flex items-center gap-2 rounded-lg border border-white/5 bg-white/[0.02] px-2.5 py-2"
+                  className="group flex items-center gap-2 rounded-lg border border-border/70 bg-secondary/30 px-2.5 py-2"
                 >
-                  <span className="flex size-7 items-center justify-center rounded-md bg-white/5 text-indigo-300">
+                  <span className="flex size-7 items-center justify-center rounded-md bg-secondary text-primary">
                     {it.kind === "image" ? <ImageIcon className="size-3.5" /> : <Layers className="size-3.5" />}
                   </span>
                   <button
@@ -305,7 +305,7 @@ export default function Studio() {
         <div className="space-y-4">
           {busy && (
             <Panel>
-              <div className="flex items-center gap-2 text-xs text-indigo-200">
+              <div className="flex items-center gap-2 text-xs text-primary">
                 <Loader2 className="size-4 animate-spin" />
                 {kind === "image" ? "Rendering image…" : "Writing HTML…"}
               </div>
@@ -324,7 +324,7 @@ export default function Studio() {
             <Panel title="Render" hint={note ?? undefined}>
               <div className="grid gap-3 sm:grid-cols-2">
                 {images.map((img, i) => (
-                  <figure key={i} className="overflow-hidden rounded-xl border border-white/10 bg-black/40">
+                  <figure key={i} className="overflow-hidden rounded-xl border border-border bg-secondary/40">
                     <img src={img.url} alt={`Generated ${i + 1}`} className="w-full object-cover" />
                     <figcaption className="flex items-center justify-between px-2.5 py-1.5 text-[10px] text-muted-foreground">
                       <span className="truncate">{img.model}</span>
@@ -344,7 +344,7 @@ export default function Studio() {
                 <Badge tone="muted">{kind === "deck" ? "← → to navigate" : "responsive"}</Badge>
               }
             >
-              <div className="overflow-hidden rounded-xl border border-white/10 bg-white">
+              <div className="overflow-hidden rounded-xl border border-border bg-white">
                 <iframe
                   title="Generated preview"
                   srcDoc={html}

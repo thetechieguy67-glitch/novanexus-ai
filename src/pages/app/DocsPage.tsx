@@ -130,12 +130,12 @@ export default function DocsPage() {
                   if (f) void readFile(f);
                 }}
                 disabled={extracting}
-                className="flex w-full flex-col items-center gap-1.5 rounded-xl border border-dashed border-white/15 bg-white/[0.02] px-4 py-7 text-center transition-colors hover:border-indigo-400/50 disabled:opacity-60"
+                className="flex w-full flex-col items-center gap-1.5 rounded-xl border border-dashed border-border bg-secondary/30 px-4 py-7 text-center transition-colors hover:border-indigo-400/50 disabled:opacity-60"
               >
                 {extracting ? (
-                  <Loader2 className="size-5 animate-spin text-indigo-300" />
+                  <Loader2 className="size-5 animate-spin text-primary" />
                 ) : (
-                  <Upload className="size-5 text-indigo-300" />
+                  <Upload className="size-5 text-primary" />
                 )}
                 <span className="text-xs font-medium">
                   {extracting ? "Extracting…" : "Choose or drop PDF / TXT / MD"}
@@ -169,8 +169,8 @@ export default function DocsPage() {
                   className={
                     "group flex items-center gap-2 rounded-lg border px-2.5 py-2 " +
                     (openId === d._id
-                      ? "border-indigo-400/50 bg-indigo-500/10"
-                      : "border-white/5 bg-white/[0.02]")
+                      ? "border-primary/40 bg-primary/8"
+                      : "border-border/70 bg-secondary/30")
                   }
                 >
                   <button
@@ -234,7 +234,7 @@ export default function DocsPage() {
 
               {(answer || busy) && (
                 <Panel title="Answer">
-                  {busy && !answer && <p className="text-xs text-indigo-200">Searching the document…</p>}
+                  {busy && !answer && <p className="text-xs text-primary">Searching the document…</p>}
                   {answer && <Markdown content={answer} />}
                 </Panel>
               )}

@@ -20,7 +20,7 @@ import {
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 
 const SYSTEM_BASE = [
-  "You are NovaNexus V2.26, an advanced multi-model AI workspace built on OpenRouter.",
+  "You are NovaNexus V2.27, an advanced multi-model AI workspace built on OpenRouter.",
   "You can write and discuss anything: text, ideas, code, websites, documents, audio concepts and media prompts.",
   "Be helpful, precise and conversational. Format answers in clean Markdown (headings, lists, tables, fenced code blocks with language tags).",
   "When the user asks for a file, code or a website, produce complete, working content inside fenced code blocks and keep prose brief.",
@@ -165,7 +165,7 @@ async function callOpenRouter(
       Authorization: "Bearer " + apiKey,
       "Content-Type": "application/json",
       "HTTP-Referer": "https://novanexus.ai",
-      "X-Title": "NovaNexus V2.26",
+      "X-Title": "NovaNexus V2.27",
     },
     body: JSON.stringify({
       model,

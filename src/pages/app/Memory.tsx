@@ -100,9 +100,9 @@ export default function Memory() {
                   {g.rows.map((m) => (
                     <li
                       key={m._id}
-                      className="group flex items-start gap-2 rounded-lg border border-white/5 bg-white/[0.02] px-2.5 py-2"
+                      className="group flex items-start gap-2 rounded-lg border border-border/70 bg-secondary/30 px-2.5 py-2"
                     >
-                      <Sparkles className="mt-0.5 size-3 shrink-0 text-indigo-300" />
+                      <Sparkles className="mt-0.5 size-3 shrink-0 text-primary" />
                       <p className="min-w-0 flex-1 text-xs leading-relaxed text-foreground/90">
                         {m.text}
                       </p>

@@ -98,7 +98,7 @@ export function StatsDialog({
                           </div>
                           <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted">
                             <div
-                              className="h-full rounded-full bg-gradient-to-r from-primary to-sky-400"
+                              className="h-full rounded-full bg-gradient-to-r from-[var(--brand-blue)] to-[var(--brand-violet)]"
                               style={{ width: `${pct}%` }}
                             />
                           </div>

@@ -1,1 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 96.81 96.81"><rect width="96.81" height="96.81" rx="18"/><g fill="#fff"><rect x="24.67" y="24.67" width="47.47" height="11.87"/><rect x="24.67" y="36.54" width="11.87" height="35.61"/><rect x="40.06" y="39.98" width="23.74" height="11.87"/><rect x="40.06" y="51.85" width="11.87" height="20.3"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" role="img" aria-label="NovaNexus">
+  <defs>
+    <linearGradient id="nova-aurora" x1="4" y1="2" x2="44" y2="46" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#4f7cf5" />
+      <stop offset="0.52" stop-color="#6a5ae0" />
+      <stop offset="1" stop-color="#a05cf0" />
+    </linearGradient>
+    <radialGradient id="nova-sheen" cx="0.22" cy="0.05" r="0.9">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.36" />
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect width="48" height="48" rx="14" fill="url(#nova-aurora)" />
+  <rect width="48" height="48" rx="14" fill="url(#nova-sheen)" />
+  <path d="M14 34V14l20 20V14" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M35.6 6.2l1.15 3.3 3.3 1.15-3.3 1.15-1.15 3.3-1.15-3.3-3.3-1.15 3.3-1.15z" fill="#ffffff" fill-opacity="0.96" />
+</svg>

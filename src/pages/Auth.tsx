@@ -3,11 +3,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { GoogleButton } from "@/components/GoogleButton";
+import { NovaMark } from "@/components/NovaLogo";
 import { useAuth } from "@/hooks/use-auth";
 import { FREE_MODEL_COUNT, MODEL_COUNT } from "@/lib/models";
 import { useQuery } from "convex/react";
 import { api } from "../convex/_generated/api";
-import { ArrowRight, Loader2, Mail, ShieldCheck, Sparkles, UserX } from "lucide-react";
+import { ArrowRight, Loader2, Mail, ShieldCheck, UserX } from "lucide-react";
 import { Suspense, useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 
@@ -102,20 +103,20 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
         <div className="bg-grid absolute inset-0 opacity-60" />
         <div className="relative">
           <div className="flex items-center gap-2.5">
-            <div className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-400 to-sky-400 text-[#0B0D14]">
-              <Sparkles className="size-4.5" />
-            </div>
-            <span className="text-lg font-semibold tracking-tight">NovaNexus</span>
-            <span className="rounded-full border border-white/20 px-2 py-0.5 text-[10px] font-medium tracking-wider text-white/60">
-              V2.26
+            <NovaMark size={34} glow />
+            <span className="text-[1.02rem] font-semibold tracking-[-0.015em]">
+              Nova<span className="font-normal text-white/55">Nexus</span>
+            </span>
+            <span className="rounded-full border border-white/15 px-2 py-0.5 text-[9.5px] font-medium tracking-[0.14em] text-white/55">
+              V2.27
             </span>
           </div>
         </div>
         <div className="relative max-w-md">
-          <h1 className="text-2xl font-bold leading-tight tracking-tight sm:text-3xl">
+          <h1 className="font-display text-[2.1rem] leading-[1.12] tracking-[-0.02em] sm:text-[2.5rem]">
             One workspace.
             <br />
-            {MODEL_COUNT} specialist AIs.
+            <span className="italic">{MODEL_COUNT} specialist AIs.</span>
           </h1>
           <p className="mt-4 text-sm leading-6 text-white/60">
             Generate text, code, websites, images, videos, audio and files — each task
@@ -126,7 +127,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
             {["GPT-5", "Claude Opus 4.1", "Gemini 2.5 Pro", "DeepSeek R1", "Qwen3 Coder"].map((m) => (
               <span
                 key={m}
-                className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-white/70"
+                className="rounded-full border border-white/10 bg-white/[0.06] px-3 py-1 text-xs text-white/65"
               >
                 {m}
               </span>
@@ -147,11 +148,11 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
                 <>
                   <CardHeader className="text-center">
                     <div className="mb-1 flex justify-center lg:hidden">
-                      <div className="flex size-10 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-sky-500 text-white">
-                        <Sparkles className="size-5" />
-                      </div>
+                      <NovaMark size={42} />
                     </div>
-                    <CardTitle className="text-xl">Welcome to NovaNexus</CardTitle>
+                    <CardTitle className="font-display text-[1.5rem] font-medium tracking-[-0.02em]">
+                      Welcome to NovaNexus
+                    </CardTitle>
                     <CardDescription>Sign in to your AI workspace</CardDescription>
                   </CardHeader>
                   <CardContent className="flex flex-col gap-3">

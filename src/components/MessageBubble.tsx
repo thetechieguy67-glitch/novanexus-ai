@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Markdown } from "@/components/Markdown";
+import { NovaMark } from "@/components/NovaLogo";
 import { CAPABILITY_META, getModelBySlug, type ModelCapability } from "@/lib/models";
 import { cn } from "@/lib/utils";
 import {
@@ -12,7 +13,6 @@ import {
   FileText,
   FolderPlus,
   RefreshCw,
-  Sparkles,
   ThumbsDown,
   ThumbsUp,
   Volume2,
@@ -87,7 +87,7 @@ export function MessageBubble({
   if (isUser) {
     return (
       <div className="animate-in-up flex justify-end">
-        <div className="max-w-[85%] rounded-2xl rounded-br-md bg-primary px-4 py-2.5 text-[0.925rem] leading-relaxed text-primary-foreground shadow-bubble sm:max-w-[75%]">
+        <div className="nova-user-bubble max-w-[85%] rounded-[20px] rounded-br-[7px] px-4 py-2.5 text-[0.93rem] leading-[1.65] shadow-bubble sm:max-w-[78%]">
           <p className="whitespace-pre-wrap break-words">{message.content}</p>
         </div>
       </div>
@@ -108,18 +108,13 @@ export function MessageBubble({
       : message.content;
 
   return (
-    <div className="animate-in-up flex gap-3">
-      <div
-        className={cn(
-          "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary/15 to-sky-400/15 text-primary",
-          message.pending && "speaking-pulse",
-        )}
-      >
-        <Sparkles className="size-4" />
+    <div className="animate-in-up flex gap-3.5">
+      <div className={cn("mt-0.5 shrink-0", message.pending && "speaking-pulse rounded-full")}>
+        <NovaMark size={26} className={message.pending ? "opacity-90" : undefined} />
       </div>
       <div className="min-w-0 flex-1">
-        <div className="mb-1 flex flex-wrap items-center gap-2">
-          <span className="text-sm font-semibold">
+        <div className="mb-1.5 flex flex-wrap items-center gap-2">
+          <span className="text-[0.86rem] font-semibold tracking-[-0.01em]">
             NovaNexus
           </span>
           {model && (
@@ -150,7 +145,7 @@ export function MessageBubble({
 
         <div
           className={cn(
-            "rounded-2xl rounded-tl-md border bg-card px-4 py-3 shadow-bubble",
+            "py-0.5 text-[0.94rem] leading-[1.72]",
             message.isError && "border-destructive/40 bg-destructive/5",
           )}
         >
@@ -161,7 +156,7 @@ export function MessageBubble({
             </div>
           )}
           {message.pending ? (
-            <div className="flex items-center gap-1.5 py-1.5">
+            <div className="flex items-center gap-1.5 py-2">
               <span className="typing-dot size-2 rounded-full bg-primary/70" />
               <span className="typing-dot size-2 rounded-full bg-primary/70" />
               <span className="typing-dot size-2 rounded-full bg-primary/70" />

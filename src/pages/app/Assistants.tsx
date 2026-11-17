@@ -189,7 +189,7 @@ export default function Assistants() {
             {assistants?.map((a) => (
               <Panel key={a._id} className="flex flex-col">
                 <div className="flex items-start gap-2">
-                  <span className="flex size-9 items-center justify-center rounded-xl bg-white/5 text-lg">
+                  <span className="flex size-9 items-center justify-center rounded-xl bg-secondary text-lg">
                     {a.emoji}
                   </span>
                   <div className="min-w-0 flex-1">
@@ -272,7 +272,7 @@ export default function Assistants() {
                   </NeonButton>
                 </div>
                 {testReply && (
-                  <div className="rounded-xl border border-white/10 bg-black/30 p-3">
+                  <div className="rounded-xl border border-border bg-secondary/40 p-3">
                     <Markdown content={testReply} />
                   </div>
                 )}

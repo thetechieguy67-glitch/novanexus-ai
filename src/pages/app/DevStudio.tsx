@@ -245,12 +245,12 @@ export default function DevStudio() {
               value={code}
               onChange={(e) => setCode(e.target.value)}
               spellCheck={false}
-              className="h-[520px] w-full resize-none rounded-xl border border-white/10 bg-black/60 p-3 font-mono text-[11px] leading-relaxed text-emerald-100/90 outline-none focus:border-indigo-400/50"
+              className="h-[520px] w-full resize-none rounded-xl border border-border bg-[var(--nv-field)] p-3 font-mono text-[11px] leading-relaxed text-foreground/90 outline-none focus:border-primary/45"
             />
           </Panel>
 
           <Panel title="Live preview" hint="sandboxed iframe" actions={<Eye className="size-3.5 text-muted-foreground" />}>
-            <div className="overflow-hidden rounded-xl border border-white/10 bg-white">
+            <div className="overflow-hidden rounded-xl border border-border bg-white">
               <iframe
                 title="Live preview"
                 srcDoc={preview}
@@ -281,9 +281,9 @@ export default function DevStudio() {
               {projects?.map((p) => (
                 <div
                   key={p._id}
-                  className="group flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5"
+                  className="group flex items-center gap-2 rounded-xl border border-border bg-card/70 px-3 py-2.5"
                 >
-                  <Play className="size-3.5 text-indigo-300" />
+                  <Play className="size-3.5 text-primary" />
                   <button
                     onClick={() => {
                       setProjectId(p._id);
