@@ -114,6 +114,7 @@ const schema = defineSchema(
       queries: v.optional(v.string()), // JSON string array
       report: v.optional(v.string()),
       sources: v.optional(v.string()), // JSON string array of {title,url,snippet}
+      followUps: v.optional(v.string()), // JSON array of {question, answer, createdAt}
       error: v.optional(v.string()),
       createdAt: v.number(),
       finishedAt: v.optional(v.number()),
@@ -181,6 +182,20 @@ const schema = defineSchema(
       score: v.number(),
       total: v.number(),
       createdAt: v.number(),
+    })
+      .index("by_user", ["userId"])
+      .index("by_set", ["setId"]),
+
+    // Spaced repetition over flashcard sets (SM-2 style, simplified).
+    reviewStates: defineTable({
+      userId: v.id("users"),
+      setId: v.id("quizSets"),
+      cardIndex: v.number(),
+      step: v.number(), // index into REVIEW_INTERVALS
+      dueAt: v.number(),
+      reviews: v.number(),
+      lapses: v.number(),
+      updatedAt: v.number(),
     })
       .index("by_user", ["userId"])
       .index("by_set", ["setId"]),

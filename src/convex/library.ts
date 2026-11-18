@@ -769,6 +769,11 @@ export const deleteQuizSet = mutation({
       .withIndex("by_set", (q) => q.eq("setId", args.id))
       .collect();
     for (const a of attempts) await ctx.db.delete(a._id);
+    const reviews = await ctx.db
+      .query("reviewStates")
+      .withIndex("by_set", (q) => q.eq("setId", args.id))
+      .collect();
+    for (const r of reviews) await ctx.db.delete(r._id);
     await ctx.db.delete(args.id);
   },
 });
@@ -799,6 +804,82 @@ export const listAttempts = query({
       .withIndex("by_user", (q) => q.eq("userId", userId))
       .collect()
       .then((rows) => rows.sort((a, b) => b.createdAt - a.createdAt));
+  },
+});
+
+// ------------------------- Spaced repetition ------------------------------
+
+/** Days until the next review, by step. A "again" grade drops back to 0. */
+export const REVIEW_INTERVALS = [0, 1, 3, 7, 16, 35, 75];
+
+export const listReviewStates = query({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) return [];
+    return ctx.db
+      .query("reviewStates")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .collect();
+  },
+});
+
+export const reviewCard = mutation({
+  args: {
+    setId: v.id("quizSets"),
+    cardIndex: v.number(),
+    grade: v.string(), // again | good | easy
+  },
+  handler: async (ctx, args) => {
+    const userId = await requireUser(ctx);
+    const set = await ctx.db.get(args.setId);
+    if (!set || set.userId !== userId) throw new Error("Not found");
+    if (args.grade !== "again" && args.grade !== "good" && args.grade !== "easy") {
+      throw new Error("Unknown grade");
+    }
+
+    const existing = await ctx.db
+      .query("reviewStates")
+      .withIndex("by_set", (q) => q.eq("setId", args.setId))
+      .collect()
+      .then((rows) => rows.find((r) => r.cardIndex === args.cardIndex));
+
+    const now = Date.now();
+    const step = existing?.step ?? 0;
+    const nextStep =
+      args.grade === "again"
+        ? 0
+        : args.grade === "easy"
+          ? Math.min(step + 2, REVIEW_INTERVALS.length - 1)
+          : Math.min(step + 1, REVIEW_INTERVALS.length - 1);
+    const intervalDays = REVIEW_INTERVALS[nextStep];
+    // A failed card is due again in 10 minutes rather than a full day.
+    const dueAt =
+      args.grade === "again" && nextStep === 0
+        ? now + 10 * 60 * 1000
+        : now + intervalDays * 24 * 60 * 60 * 1000;
+
+    if (existing) {
+      await ctx.db.patch(existing._id, {
+        step: nextStep,
+        dueAt,
+        reviews: existing.reviews + 1,
+        lapses: existing.lapses + (args.grade === "again" ? 1 : 0),
+        updatedAt: now,
+      });
+      return { step: nextStep, dueAt };
+    }
+    await ctx.db.insert("reviewStates", {
+      userId,
+      setId: args.setId,
+      cardIndex: args.cardIndex,
+      step: nextStep,
+      dueAt,
+      reviews: 1,
+      lapses: args.grade === "again" ? 1 : 0,
+      updatedAt: now,
+    });
+    return { step: nextStep, dueAt };
   },
 });
 
