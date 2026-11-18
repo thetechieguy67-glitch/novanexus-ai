@@ -3,7 +3,7 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { useAction, useMutation, useQuery } from "convex/react";
 import { AnimatePresence, motion } from "framer-motion";
-import { BookOpen, Clock, Globe, Search, Sparkles, Trash2 } from "lucide-react";
+import { BookOpen, BookmarkPlus, Clock, Download, Globe, Search, Sparkles, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { AppShell } from "./AppShell";
@@ -19,6 +19,9 @@ export default function Research() {
   const runs = useQuery(api.library.listResearch);
   const runResearch = useAction(api.research.run);
   const removeRun = useMutation(api.library.deleteResearch);
+  const citations = useQuery(api.library.listCitations);
+  const saveCitation = useMutation(api.library.saveCitation);
+  const removeCitation = useMutation(api.library.deleteCitation);
   const [topic, setTopic] = useState("");
   const [depth, setDepth] = useState<(typeof DEPTHS)[number]["id"]>("standard");
   const [busy, setBusy] = useState(false);
@@ -29,6 +32,32 @@ export default function Research() {
     api.library.getResearch,
     openId ? { id: openId } : "skip",
   );
+
+  function exportBibtex() {
+    if (!citations || citations.length === 0) {
+      toast.error("Save a citation first.");
+      return;
+    }
+    const entries = citations.map((c, i) => {
+      const key = `nova${new Date(c.createdAt).getFullYear()}${i + 1}`;
+      return [
+        `@misc{${key},`,
+        `  title = {${c.title.replace(/[{}]/g, "")}},`,
+        `  howpublished = {\\url{${c.url}}},`,
+        `  note = {${(c.note ?? "").replace(/[{}]/g, "")}},`,
+        `  year = {${new Date(c.createdAt).getFullYear()}}`,
+        `}`,
+      ].join("\n");
+    });
+    const blob = new Blob([entries.join("\n\n")], { type: "application/x-bibtex" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "novanexus-citations.bib";
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success(`${citations.length} citations exported`);
+  }
 
   async function start() {
     const clean = topic.trim();
@@ -233,16 +262,34 @@ export default function Research() {
                   <Panel title="Sources" hint="fetched live during this run">
                     <ol className="space-y-1.5">
                       {sources.map((s, i) => (
-                        <li key={s.url} className="flex gap-2 text-xs">
+                        <li key={s.url} className="group flex items-center gap-2 text-xs">
                           <span className="text-muted-foreground">[{i + 1}]</span>
                           <a
                             href={s.url}
                             target="_blank"
                             rel="noreferrer"
-                            className="truncate text-primary underline-offset-2 hover:underline"
+                            className="min-w-0 flex-1 truncate text-primary underline-offset-2 hover:underline"
                           >
                             {s.title}
                           </a>
+                          <button
+                            onClick={() =>
+                              void saveCitation({
+                                title: s.title,
+                                url: s.url,
+                                source: open?.topic,
+                                note: open ? `From research: ${open.topic}` : undefined,
+                              })
+                                .then(() => toast.success("Saved to citations"))
+                                .catch((e: unknown) =>
+                                  toast.error(e instanceof Error ? e.message : "Could not save"),
+                                )
+                            }
+                            className="shrink-0 rounded p-1 text-muted-foreground opacity-0 hover:text-primary group-hover:opacity-100"
+                            title="Save to citation manager"
+                          >
+                            <BookmarkPlus className="size-3.5" />
+                          </button>
                         </li>
                       ))}
                     </ol>
@@ -252,6 +299,54 @@ export default function Research() {
             )}
           </AnimatePresence>
         </div>
+      </div>
+
+      <div className="mx-auto w-full max-w-6xl px-4 pb-8 sm:px-8">
+        <Panel
+          title="Citation manager"
+          hint={citations?.length ? `${citations.length} saved` : "save from any run"}
+          actions={
+            <NeonButton variant="ghost" onClick={exportBibtex} disabled={!citations?.length}>
+              <Download className="size-3.5" /> BibTeX
+            </NeonButton>
+          }
+        >
+          {citations?.length === 0 && (
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Click the bookmark next to any source above to keep it here. Entries are per-account,
+              de-duplicated by URL, and exportable as a .bib file for Zotero, Overleaf or LaTeX.
+            </p>
+          )}
+          <ul className="space-y-1.5">
+            {citations?.map((c) => (
+              <li
+                key={c._id}
+                className="group flex items-start gap-2 rounded-xl border border-border/70 bg-secondary/30 px-2.5 py-2"
+              >
+                <span className="min-w-0 flex-1">
+                  <a
+                    href={c.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="block truncate text-xs font-medium text-primary underline-offset-2 hover:underline"
+                  >
+                    {c.title}
+                  </a>
+                  <span className="block truncate text-[10px] text-muted-foreground">
+                    {c.note || c.source || c.url}
+                  </span>
+                </span>
+                <button
+                  onClick={() => void removeCitation({ id: c._id })}
+                  className="shrink-0 rounded p-1 text-muted-foreground opacity-0 hover:text-destructive group-hover:opacity-100"
+                  aria-label="Remove citation"
+                >
+                  <Trash2 className="size-3.5" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Panel>
       </div>
     </AppShell>
   );

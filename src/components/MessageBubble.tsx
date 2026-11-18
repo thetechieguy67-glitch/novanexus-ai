@@ -13,6 +13,8 @@ import {
   FileText,
   FolderPlus,
   RefreshCw,
+  ShieldCheck,
+  ShieldQuestion,
   ThumbsDown,
   ThumbsUp,
   Volume2,
@@ -33,18 +35,38 @@ export interface ChatMessage {
   _creationTime: number;
 }
 
+export interface ClaimCheck {
+  claim: string;
+  verdict: "supported" | "partial" | "unsupported" | "unclear" | "no-source";
+  evidence: string;
+  explanation: string;
+  sourceTitle: string | null;
+  sourceUrl: string | null;
+}
+export interface Verification {
+  claims: ClaimCheck[];
+  note?: string;
+  method?: string;
+}
+
 export function MessageBubble({
   message,
   isLastAssistant,
   onFeedback,
   onRegenerate,
   onSaveImage,
+  onVerify,
+  verifying,
+  verification,
 }: {
   message: ChatMessage;
   isLastAssistant?: boolean;
   onFeedback?: (id: string, feedback: "up" | "down" | "none") => void;
   onRegenerate?: () => void;
   onSaveImage?: (url: string) => void;
+  onVerify?: () => void;
+  verifying?: boolean;
+  verification?: Verification | null;
 }) {
   const [copied, setCopied] = useState(false);
   const [speaking, setSpeaking] = useState(false);
@@ -194,6 +216,59 @@ export function MessageBubble({
           )}
         </div>
 
+        {verification && (
+          <div className="mt-2 rounded-xl border border-border bg-secondary/30 p-2.5">
+            <p className="mb-1.5 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/80">
+              <ShieldQuestion className="size-3" /> Claim check · Wikipedia
+            </p>
+            {verification.note ? (
+              <p className="text-[11px] leading-relaxed text-muted-foreground">{verification.note}</p>
+            ) : (
+              <ul className="space-y-1.5">
+                {verification.claims.map((c, i) => (
+                  <li key={i} className="text-[11px] leading-relaxed">
+                    <span
+                      className={
+                        "mr-1.5 rounded px-1 py-0.5 text-[9.5px] font-medium uppercase tracking-wide " +
+                        (c.verdict === "supported"
+                          ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
+                          : c.verdict === "partial" || c.verdict === "unclear"
+                            ? "bg-amber-500/12 text-amber-700 dark:text-amber-300"
+                            : c.verdict === "unsupported"
+                              ? "bg-rose-500/12 text-rose-700 dark:text-rose-300"
+                              : "bg-secondary text-muted-foreground")
+                      }
+                    >
+                      {c.verdict.replace("-", " ")}
+                    </span>
+                    {c.claim}
+                    {c.sourceUrl && (
+                      <a
+                        href={c.sourceUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="ml-1 text-[10px] text-primary underline-offset-2 hover:underline"
+                      >
+                        {c.sourceTitle}
+                      </a>
+                    )}
+                    {c.explanation && (
+                      <span className="mt-0.5 block pl-1 text-[10.5px] text-muted-foreground">
+                        {c.explanation}
+                        {c.evidence ? ` “${c.evidence}”` : ""}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="mt-1.5 text-[10px] text-muted-foreground/70">
+              Judged only against the linked Wikipedia extract. Absence of a source is not proof a claim
+              is false.
+            </p>
+          </div>
+        )}
+
         {!message.pending && (
           <div className="mt-1.5 flex flex-wrap items-center gap-1">
             <Button
@@ -245,6 +320,19 @@ export function MessageBubble({
                   <ThumbsDown className="size-3.5" />
                 </Button>
               </>
+            )}
+            {onVerify && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 gap-1.5 rounded-lg px-2 text-xs text-muted-foreground hover:text-foreground"
+                onClick={onVerify}
+                disabled={verifying}
+                title="Check the factual claims against Wikipedia"
+              >
+                <ShieldCheck className="size-3.5" />
+                {verifying ? "Checking…" : "Verify"}
+              </Button>
             )}
             {isLastAssistant && onRegenerate && (
               <Button

@@ -9,9 +9,11 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter, Route, Routes, useLocation } from "react-router";
 import "./index.css";
 import { bootTheme } from "./lib/theme";
+import { bootA11y } from "./lib/a11y";
 
-// Resolve the saved (or system) theme before the first paint.
+// Resolve saved (or system) presentation preferences before the first paint.
 bootTheme();
+bootA11y();
 
 // Lazy load route components for better code splitting
 const Landing = lazy(() => import("./pages/Landing.tsx"));
@@ -34,6 +36,10 @@ const Study = lazy(() => import("./pages/app/Study.tsx"));
 const DevStudio = lazy(() => import("./pages/app/DevStudio.tsx"));
 const Marketplace = lazy(() => import("./pages/app/Marketplace.tsx"));
 const SettingsPage = lazy(() => import("./pages/app/Settings.tsx"));
+const Planner = lazy(() => import("./pages/app/Planner.tsx"));
+const Notes = lazy(() => import("./pages/app/Notes.tsx"));
+const Compare = lazy(() => import("./pages/app/Compare.tsx"));
+const Coverage = lazy(() => import("./pages/app/Coverage.tsx"));
 
 // Simple loading fallback for route transitions
 function RouteLoading() {
@@ -173,6 +179,10 @@ createRoot(document.getElementById("root")!).render(
                   ["/app/dev", DevStudio],
                   ["/app/marketplace", Marketplace],
                   ["/app/settings", SettingsPage],
+                  ["/app/planner", Planner],
+                  ["/app/notes", Notes],
+                  ["/app/compare", Compare],
+                  ["/app/coverage", Coverage],
                 ] as const
               ).map(([path, Page]) => (
                 <Route

@@ -9,7 +9,7 @@ import { Separator } from "@/components/ui/separator";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { ModelPicker } from "@/components/ModelPicker";
-import { MessageBubble } from "@/components/MessageBubble";
+import { MessageBubble, type Verification } from "@/components/MessageBubble";
 import { WorkspaceFiles } from "@/components/WorkspaceFiles";
 import { StatsDialog } from "@/components/StatsDialog";
 import { useAuth } from "@/hooks/use-auth";
@@ -159,6 +159,9 @@ export default function Workspace() {
   );
   const sendChat = useAction(api.chat.send);
   const sendImage = useAction(api.media.generateImage);
+  const verifyClaims = useAction(api.verify.check);
+  const [verification, setVerification] = useState<Record<string, Verification | null>>({});
+  const [verifyingId, setVerifyingId] = useState<string | null>(null);
   const sendVideo = useAction(api.media.generateVideo);
 
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -237,6 +240,19 @@ export default function Workspace() {
   const handleSignOut = async () => {
     await signOut();
     navigate("/");
+  };
+
+  const handleVerify = async (id: string, content: string) => {
+    setVerifyingId(id);
+    try {
+      const raw = await verifyClaims({ text: content });
+      const parsed = JSON.parse(raw) as Verification;
+      setVerification((prev) => ({ ...prev, [id]: parsed }));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Verification failed");
+    } finally {
+      setVerifyingId(null);
+    }
   };
 
   const handleFeedback = (id: string, feedback: "up" | "down" | "none") => {
@@ -537,6 +553,13 @@ export default function Workspace() {
                       onFeedback={handleFeedback}
                       onRegenerate={handleRegenerate}
                       onSaveImage={handleSaveImage}
+                      onVerify={
+                        m.role === "assistant" && !m.pending && !m.isError
+                          ? () => void handleVerify(m._id, m.content)
+                          : undefined
+                      }
+                      verifying={verifyingId === m._id}
+                      verification={verification[m._id]}
                     />
                   ))
                 )}

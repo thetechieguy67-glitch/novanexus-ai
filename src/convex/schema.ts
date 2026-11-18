@@ -130,6 +130,41 @@ const schema = defineSchema(
       createdAt: v.number(),
     }).index("by_user", ["userId"]),
 
+    // Productivity: tasks double as calendar entries, reminders and timeline bars.
+    tasks: defineTable({
+      userId: v.id("users"),
+      title: v.string(),
+      notes: v.optional(v.string()),
+      due: v.optional(v.number()),
+      priority: v.string(), // low | normal | high
+      status: v.string(), // open | done
+      project: v.optional(v.string()),
+      createdAt: v.number(),
+      completedAt: v.optional(v.number()),
+    }).index("by_user", ["userId"]),
+
+    // Notes + mind maps.
+    notes: defineTable({
+      userId: v.id("users"),
+      title: v.string(),
+      body: v.string(),
+      tags: v.string(),
+      pinned: v.boolean(),
+      mindMap: v.optional(v.string()),
+      createdAt: v.number(),
+      updatedAt: v.number(),
+    }).index("by_user", ["userId"]),
+
+    // Citation manager: saved sources, exportable as BibTeX/Markdown.
+    citations: defineTable({
+      userId: v.id("users"),
+      title: v.string(),
+      url: v.string(),
+      note: v.optional(v.string()),
+      source: v.optional(v.string()),
+      createdAt: v.number(),
+    }).index("by_user", ["userId"]),
+
     // Personal intelligence: custom instructions + response preferences.
     userSettings: defineTable({
       userId: v.id("users"),

@@ -2,6 +2,7 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { MODEL_CATALOG, MODEL_COUNT } from "@/lib/models";
 import { useNovaTheme } from "@/lib/theme";
+import { useA11y } from "@/lib/a11y";
 import { useConvex, useMutation, useQuery } from "convex/react";
 import { Check, Download, Moon, Settings2, Sun, Trash2, Wand2 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -21,6 +22,7 @@ export default function Settings() {
   const eraseAll = useMutation(api.library.eraseAllData);
   const convex = useConvex();
   const { theme, setTheme } = useNovaTheme();
+  const { prefs, setA11y } = useA11y();
 
   const [instructions, setInstructions] = useState("");
   const [tone, setTone] = useState<string>("balanced");
@@ -322,6 +324,60 @@ export default function Settings() {
             <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
               The theme is remembered on this device and applies to every workspace.
             </p>
+          </Panel>
+
+          <Panel title="Accessibility">
+            <div className="space-y-3">
+              <div>
+                <div className="mb-1 flex items-center justify-between text-[11px]">
+                  <span className="font-medium">Text size</span>
+                  <span className="font-mono text-muted-foreground">{Math.round(prefs.scale * 100)}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={90}
+                  max={130}
+                  step={5}
+                  value={Math.round(prefs.scale * 100)}
+                  onChange={(e) => setA11y({ scale: Number(e.target.value) / 100 })}
+                  className="w-full accent-[var(--brand-violet)]"
+                />
+                <p className="mt-1 text-[10.5px] leading-relaxed text-muted-foreground">
+                  Scales the entire interface, not just chat text.
+                </p>
+              </div>
+              <label className="flex cursor-pointer items-start gap-2 text-[11px]">
+                <input
+                  type="checkbox"
+                  checked={prefs.reduceMotion}
+                  onChange={(e) => setA11y({ reduceMotion: e.target.checked })}
+                  className="mt-0.5 size-3.5 accent-[var(--brand-violet)]"
+                />
+                <span>
+                  <span className="block font-medium">Reduce motion</span>
+                  <span className="block text-[10.5px] text-muted-foreground">
+                    Disables page and message animations.
+                  </span>
+                </span>
+              </label>
+              <label className="flex cursor-pointer items-start gap-2 text-[11px]">
+                <input
+                  type="checkbox"
+                  checked={prefs.underlineLinks}
+                  onChange={(e) => setA11y({ underlineLinks: e.target.checked })}
+                  className="mt-0.5 size-3.5 accent-[var(--brand-violet)]"
+                />
+                <span>
+                  <span className="block font-medium">Always underline links</span>
+                  <span className="block text-[10.5px] text-muted-foreground">
+                    Helps distinguish links without relying on colour.
+                  </span>
+                </span>
+              </label>
+              <p className="text-[10.5px] leading-relaxed text-muted-foreground/80">
+                Stored on this device only, so it never changes what other devices see.
+              </p>
+            </div>
           </Panel>
 
           <Panel title="Data & backup">

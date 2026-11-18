@@ -420,6 +420,20 @@
   }
 }
 
+/* User-controlled accessibility preferences (Settings → Accessibility). */
+html[data-reduce-motion="true"] *,
+html[data-reduce-motion="true"] *::before,
+html[data-reduce-motion="true"] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+html[data-underline-links="true"] a:not([data-plain]) {
+  text-decoration: underline !important;
+  text-underline-offset: 3px;
+}
+
 /* ---------------- Assistant prose ---------------- */
 .nova-md {
   font-size: 0.9375rem;

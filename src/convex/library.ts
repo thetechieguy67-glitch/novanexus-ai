@@ -199,6 +199,208 @@ export const memoryBlock = internalQuery({
   },
 });
 
+// ---------------------------- Productivity --------------------------------
+
+export const listTasks = query({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) return [];
+    return ctx.db
+      .query("tasks")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .collect()
+      .then((rows) =>
+        rows.sort((a, b) => (a.due ?? Number.MAX_SAFE_INTEGER) - (b.due ?? Number.MAX_SAFE_INTEGER)),
+      );
+  },
+});
+
+export const createTask = mutation({
+  args: {
+    title: v.string(),
+    notes: v.optional(v.string()),
+    due: v.optional(v.number()),
+    priority: v.string(),
+    project: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const userId = await requireUser(ctx);
+    const title = args.title.trim();
+    if (!title) throw new Error("A task needs a title.");
+    return ctx.db.insert("tasks", {
+      userId,
+      title: title.slice(0, 200),
+      notes: args.notes?.slice(0, 2000),
+      due: args.due,
+      priority: args.priority,
+      project: args.project?.slice(0, 60),
+      status: "open",
+      createdAt: Date.now(),
+    });
+  },
+});
+
+export const toggleTask = mutation({
+  args: { id: v.id("tasks") },
+  handler: async (ctx, args) => {
+    const userId = await requireUser(ctx);
+    const row = await ctx.db.get(args.id);
+    if (!row || row.userId !== userId) throw new Error("Not found");
+    const done = row.status === "done";
+    await ctx.db.patch(args.id, {
+      status: done ? "open" : "done",
+      completedAt: done ? undefined : Date.now(),
+    });
+  },
+});
+
+export const updateTask = mutation({
+  args: {
+    id: v.id("tasks"),
+    title: v.optional(v.string()),
+    notes: v.optional(v.string()),
+    due: v.optional(v.number()),
+    priority: v.optional(v.string()),
+    project: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const userId = await requireUser(ctx);
+    const row = await ctx.db.get(args.id);
+    if (!row || row.userId !== userId) throw new Error("Not found");
+    const patch: Record<string, unknown> = {};
+    if (args.title !== undefined) patch.title = args.title.slice(0, 200);
+    if (args.notes !== undefined) patch.notes = args.notes.slice(0, 2000);
+    if (args.due !== undefined) patch.due = args.due;
+    if (args.priority !== undefined) patch.priority = args.priority;
+    if (args.project !== undefined) patch.project = args.project.slice(0, 60);
+    await ctx.db.patch(args.id, patch);
+  },
+});
+
+export const deleteTask = mutation({
+  args: { id: v.id("tasks") },
+  handler: async (ctx, args) => {
+    const userId = await requireUser(ctx);
+    const row = await ctx.db.get(args.id);
+    if (!row || row.userId !== userId) throw new Error("Not found");
+    await ctx.db.delete(args.id);
+  },
+});
+
+// -------------------------------- Notes -----------------------------------
+
+export const listNotes = query({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) return [];
+    return ctx.db
+      .query("notes")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .collect()
+      .then((rows) =>
+        rows.sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt),
+      );
+  },
+});
+
+export const saveNote = mutation({
+  args: {
+    id: v.optional(v.id("notes")),
+    title: v.string(),
+    body: v.string(),
+    tags: v.string(),
+    pinned: v.optional(v.boolean()),
+    mindMap: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const userId = await requireUser(ctx);
+    const now = Date.now();
+    if (args.id) {
+      const row = await ctx.db.get(args.id);
+      if (!row || row.userId !== userId) throw new Error("Not found");
+      await ctx.db.patch(args.id, {
+        title: args.title.slice(0, 160) || "Untitled note",
+        body: args.body.slice(0, 60_000),
+        tags: args.tags.slice(0, 200),
+        pinned: args.pinned ?? row.pinned,
+        mindMap: args.mindMap ?? row.mindMap,
+        updatedAt: now,
+      });
+      return args.id;
+    }
+    return ctx.db.insert("notes", {
+      userId,
+      title: args.title.slice(0, 160) || "Untitled note",
+      body: args.body.slice(0, 60_000),
+      tags: args.tags.slice(0, 200),
+      pinned: args.pinned ?? false,
+      mindMap: args.mindMap,
+      createdAt: now,
+      updatedAt: now,
+    });
+  },
+});
+
+export const deleteNote = mutation({
+  args: { id: v.id("notes") },
+  handler: async (ctx, args) => {
+    const userId = await requireUser(ctx);
+    const row = await ctx.db.get(args.id);
+    if (!row || row.userId !== userId) throw new Error("Not found");
+    await ctx.db.delete(args.id);
+  },
+});
+
+// ----------------------------- Citations ----------------------------------
+
+export const listCitations = query({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) return [];
+    return ctx.db
+      .query("citations")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .collect()
+      .then((rows) => rows.sort((a, b) => b.createdAt - a.createdAt));
+  },
+});
+
+export const saveCitation = mutation({
+  args: { title: v.string(), url: v.string(), note: v.optional(v.string()), source: v.optional(v.string()) },
+  handler: async (ctx, args) => {
+    const userId = await requireUser(ctx);
+    const url = args.url.trim();
+    if (!/^https?:\/\//i.test(url)) throw new Error("Citations need an http(s) URL.");
+    const existing = await ctx.db
+      .query("citations")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .collect()
+      .then((rows) => rows.find((r) => r.url === url));
+    if (existing) throw new Error("That source is already in your citations.");
+    return ctx.db.insert("citations", {
+      userId,
+      title: args.title.trim().slice(0, 240) || url,
+      url: url.slice(0, 1000),
+      note: args.note?.slice(0, 1000),
+      source: args.source?.slice(0, 120),
+      createdAt: Date.now(),
+    });
+  },
+});
+
+export const deleteCitation = mutation({
+  args: { id: v.id("citations") },
+  handler: async (ctx, args) => {
+    const userId = await requireUser(ctx);
+    const row = await ctx.db.get(args.id);
+    if (!row || row.userId !== userId) throw new Error("Not found");
+    await ctx.db.delete(args.id);
+  },
+});
+
 // ------------------------- Personal intelligence --------------------------
 
 export const DEFAULT_SETTINGS = {
@@ -401,6 +603,9 @@ export const exportData = query({
       "studyAttempts",
       "devProjects",
       "prompts",
+      "tasks",
+      "notes",
+      "citations",
     ] as const;
     const out: Record<string, unknown> = { exportedAt: Date.now(), version: "2.27" };
     for (const table of tables) {
@@ -444,6 +649,9 @@ export const eraseAllData = mutation({
       "devProjects",
       "prompts",
       "userSettings",
+      "tasks",
+      "notes",
+      "citations",
     ] as const;
     let deleted = 0;
     for (const table of tables) {
