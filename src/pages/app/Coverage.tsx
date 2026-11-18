@@ -168,6 +168,7 @@ const CATEGORIES: { title: string; features: Feature[] }[] = [
   },
 ];
 
+// Flat list used for the live/partial/pending tallies at the top of the page.
 const ALL = CATEGORIES.flatMap((c) => c.features);
 
 const STATUS_META: Record<Status, { label: string; icon: typeof CheckCircle2; className: string }> = {

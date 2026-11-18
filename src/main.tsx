@@ -49,7 +49,7 @@ function RouteLoading() {
         <span className="typing-dot size-1.5 rounded-full bg-primary/60" />
         <span className="typing-dot size-1.5 rounded-full bg-primary/60" />
         <span className="typing-dot size-1.5 rounded-full bg-primary/60" />
-        <span className="ml-1.5">Opening workspace…</span>
+        <span className="ml-1.5">Loading NovaNexus…</span>
       </div>
     </div>
   );
