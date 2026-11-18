@@ -3,6 +3,7 @@ import {
   Boxes,
   Brain,
   CalendarDays,
+  Clapperboard,
   Code2,
   Columns3,
   FileText,
@@ -73,6 +74,14 @@ export const NAV: NavItem[] = [
     icon: Columns3,
     accent: "from-sky-400 to-indigo-500",
     group: "core",
+  },
+  {
+    to: "/app/video",
+    label: "Video Editor",
+    short: "Timeline · chroma · WebM",
+    icon: Clapperboard,
+    accent: "from-rose-400 to-fuchsia-500",
+    group: "create",
   },
   {
     to: "/app/planner",

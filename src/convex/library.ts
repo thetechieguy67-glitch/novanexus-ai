@@ -199,6 +199,65 @@ export const memoryBlock = internalQuery({
   },
 });
 
+// --------------------------- Video projects -------------------------------
+
+export const listVideoProjects = query({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) return [];
+    return ctx.db
+      .query("videoProjects")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .collect()
+      .then((rows) => rows.sort((a, b) => b.updatedAt - a.updatedAt));
+  },
+});
+
+export const saveVideoProject = mutation({
+  args: {
+    id: v.optional(v.id("videoProjects")),
+    name: v.string(),
+    aspect: v.string(),
+    timeline: v.string(),
+    thumbnail: v.optional(v.string()),
+    duration: v.number(),
+  },
+  handler: async (ctx, args) => {
+    const userId = await requireUser(ctx);
+    const now = Date.now();
+    const payload = {
+      name: args.name.trim().slice(0, 120) || "Untitled edit",
+      aspect: args.aspect,
+      timeline: args.timeline.slice(0, 400_000),
+      thumbnail: args.thumbnail?.slice(0, 90_000),
+      duration: args.duration,
+      updatedAt: now,
+    };
+    if (args.id) {
+      const row = await ctx.db.get(args.id);
+      if (!row || row.userId !== userId) throw new Error("Not found");
+      await ctx.db.patch(args.id, payload);
+      return args.id;
+    }
+    return ctx.db.insert("videoProjects", {
+      userId,
+      ...payload,
+      createdAt: now,
+    });
+  },
+});
+
+export const deleteVideoProject = mutation({
+  args: { id: v.id("videoProjects") },
+  handler: async (ctx, args) => {
+    const userId = await requireUser(ctx);
+    const row = await ctx.db.get(args.id);
+    if (!row || row.userId !== userId) throw new Error("Not found");
+    await ctx.db.delete(args.id);
+  },
+});
+
 // ---------------------------- Productivity --------------------------------
 
 export const listTasks = query({
@@ -606,6 +665,7 @@ export const exportData = query({
       "tasks",
       "notes",
       "citations",
+      "videoProjects",
     ] as const;
     const out: Record<string, unknown> = { exportedAt: Date.now(), version: "2.27" };
     for (const table of tables) {
@@ -652,6 +712,7 @@ export const eraseAllData = mutation({
       "tasks",
       "notes",
       "citations",
+      "videoProjects",
     ] as const;
     let deleted = 0;
     for (const table of tables) {

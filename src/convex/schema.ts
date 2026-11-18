@@ -130,6 +130,18 @@ const schema = defineSchema(
       createdAt: v.number(),
     }).index("by_user", ["userId"]),
 
+    // Nexus Video Editor: timeline is JSON; media blobs stay in IndexedDB locally.
+    videoProjects: defineTable({
+      userId: v.id("users"),
+      name: v.string(),
+      aspect: v.string(), // 16:9 | 9:16 | 1:1
+      timeline: v.string(), // JSON { media, clips, subtitles }
+      thumbnail: v.optional(v.string()),
+      duration: v.number(),
+      createdAt: v.number(),
+      updatedAt: v.number(),
+    }).index("by_user", ["userId"]),
+
     // Productivity: tasks double as calendar entries, reminders and timeline bars.
     tasks: defineTable({
       userId: v.id("users"),

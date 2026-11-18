@@ -40,6 +40,7 @@ const Planner = lazy(() => import("./pages/app/Planner.tsx"));
 const Notes = lazy(() => import("./pages/app/Notes.tsx"));
 const Compare = lazy(() => import("./pages/app/Compare.tsx"));
 const Coverage = lazy(() => import("./pages/app/Coverage.tsx"));
+const VideoEditor = lazy(() => import("./pages/app/VideoEditor.tsx"));
 
 // Simple loading fallback for route transitions
 function RouteLoading() {
@@ -183,6 +184,7 @@ createRoot(document.getElementById("root")!).render(
                   ["/app/notes", Notes],
                   ["/app/compare", Compare],
                   ["/app/coverage", Coverage],
+                  ["/app/video", VideoEditor],
                 ] as const
               ).map(([path, Page]) => (
                 <Route

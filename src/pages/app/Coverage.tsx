@@ -227,6 +227,35 @@ export default function Coverage() {
           </div>
         </Panel>
 
+        <Panel title="Creative expansion (this phase)">
+          <p className="text-[0.84rem] leading-relaxed text-muted-foreground">
+            The Nexus Video Editor at <Link to="/app/video" className="text-primary underline-offset-2 hover:underline">/app/video</Link>{" "}
+            is real and local: import footage, trim, split, reorder, crossfade, key out green, add subtitles,
+            mix volume, switch between 16:9 / 9:16 / 1:1 and export WebM via canvas + WebAudio +
+            MediaRecorder. It uses no FFmpeg, so MP4/H.264, stabilisation, keyframes, colour grading,
+            background removal and local AI models are <span className="text-foreground">not</span> implemented.
+          </p>
+          <div className="mt-2 grid gap-1.5 text-[0.8rem] text-muted-foreground sm:grid-cols-2">
+            {[
+              ["Video editor capabilities", "10 of 15 specified"],
+              ["100 new category features", "0 of 100 delivered"],
+              ["New workspaces this phase", "1 (Video Editor)"],
+              ["Known export limit", "WebM only, real-time"],
+            ].map(([label, value]) => (
+              <div key={label} className="flex items-center justify-between rounded-lg border border-border/70 bg-secondary/30 px-2.5 py-1.5">
+                <span>{label}</span>
+                <span className="font-medium text-foreground">{value}</span>
+              </div>
+            ))}
+          </div>
+          <p className="mt-2 text-[0.78rem] leading-relaxed text-muted-foreground">
+            The 100 requested additions across filmmaking, audio, photography, publishing, business,
+            productivity, education, developer, research and experimental categories were not built in
+            this phase and remain pending. Shipping them as empty workspaces would be the fake feature
+            problem this product exists to avoid.
+          </p>
+        </Panel>
+
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative min-w-48 flex-1">
             <Search className="absolute left-2.5 top-2.5 size-3.5 text-muted-foreground" />
