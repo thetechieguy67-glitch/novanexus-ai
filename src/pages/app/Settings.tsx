@@ -3,8 +3,8 @@ import type { Id } from "@/convex/_generated/dataModel";
 import { MODEL_CATALOG, MODEL_COUNT } from "@/lib/models";
 import { useNovaTheme } from "@/lib/theme";
 import { useA11y } from "@/lib/a11y";
-import { useConvex, useMutation, useQuery } from "convex/react";
-import { Check, Download, Moon, Settings2, Sun, Trash2, Wand2 } from "lucide-react";
+import { useAction, useConvex, useMutation, useQuery } from "convex/react";
+import { Activity, Check, Download, Moon, Settings2, Sun, Trash2, Wand2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AppShell } from "./AppShell";
@@ -40,6 +40,32 @@ export default function Settings() {
 
   const [confirmText, setConfirmText] = useState("");
   const [erasing, setErasing] = useState(false);
+
+  const runHealthCheck = useAction(api.health.providers);
+  const [checking, setChecking] = useState(false);
+  const [health, setHealth] = useState<{
+    checkedAt: number;
+    results: {
+      provider: string;
+      configured: boolean;
+      ok: boolean;
+      status: number;
+      detail: string;
+      fingerprint: string;
+    }[];
+  } | null>(null);
+
+  async function checkProviders() {
+    setChecking(true);
+    try {
+      const result = await runHealthCheck({ model: modelSlug });
+      setHealth(result);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Health check failed");
+    } finally {
+      setChecking(false);
+    }
+  }
 
   // Load once the query resolves (and after a save round-trip).
   useEffect(() => {
@@ -294,6 +320,46 @@ export default function Settings() {
         </div>
 
         <div className="space-y-5">
+          <Panel title="Provider health" hint="real requests">
+            <p className="text-[11px] leading-relaxed text-muted-foreground">
+              Calls the providers from the server with the keys this deployment holds, then sends one
+              tiny completion to your default model. If chat says “User not found”, this tells you
+              whether the key or the app is at fault.
+            </p>
+            <NeonButton
+              variant="ghost"
+              className="mt-2 w-full"
+              loading={checking}
+              onClick={() => void checkProviders()}
+            >
+              <Activity className="size-3.5" /> Test providers
+            </NeonButton>
+            {health && (
+              <div className="mt-2 space-y-1.5">
+                {health.results.map((r) => (
+                  <div key={r.provider} className="rounded-lg border border-border/70 bg-secondary/30 px-2.5 py-2">
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className={"size-1.5 shrink-0 rounded-full " + (r.ok ? "bg-emerald-500" : "bg-rose-500")}
+                      />
+                      <span className="min-w-0 flex-1 truncate text-[11px] font-medium">{r.provider}</span>
+                      <span className="shrink-0 font-mono text-[9px] text-muted-foreground">
+                        {r.status || "—"}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 break-words text-[10px] leading-relaxed text-muted-foreground">
+                      {r.detail}
+                    </p>
+                    <p className="font-mono text-[9px] text-muted-foreground/70">{r.fingerprint}</p>
+                  </div>
+                ))}
+                <p className="text-[9.5px] text-muted-foreground/70">
+                  Checked {new Date(health.checkedAt).toLocaleTimeString()} · keys are never shown in full
+                </p>
+              </div>
+            )}
+          </Panel>
+
           <Panel title="Appearance">
             <div className="grid grid-cols-2 gap-2">
               <button

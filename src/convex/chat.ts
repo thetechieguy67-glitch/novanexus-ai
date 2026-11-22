@@ -9,6 +9,7 @@ import {
   getModelBySlug,
   type ModelCapability,
 } from "../lib/models";
+import { normalizeKey } from "./keyUtil";
 
 // ---------------------------------------------------------------------------
 // OpenRouter bridge for NovaNexus V2.26.
@@ -147,12 +148,37 @@ function extractCode(text: string, lang: string): string | null {
   return best && best.lang === "" ? best.code.trim() : null;
 }
 
+type ORResponse = {
+  choices?: { finish_reason?: string; message?: { content?: string; reasoning?: string } }[];
+  error?: { message?: string; code?: number | string };
+};
+
+/** Turns a provider failure into something a person can act on. */
+function providerError(provider: string, status: number, data: ORResponse | null): Error {
+  const raw = data?.error?.message ?? "";
+  if (status === 401 || /user not found|invalid api key|no auth credentials/i.test(raw)) {
+    return new Error(
+      `${provider} rejected the API key (401 ${raw || "User not found"}). The key may be expired, revoked, or saved with a stray character — re-enter it in the Keys panel, then run Settings → Provider health.`,
+    );
+  }
+  if (status === 402) {
+    return new Error(`${provider} has no credit left (402 ${raw || "payment required"}).`);
+  }
+  if (status === 429) {
+    return new Error(`${provider} rate-limited this request (429 ${raw || "too many requests"}). Wait a moment and retry.`);
+  }
+  if (status === 404 || /not found|no endpoints/i.test(raw)) {
+    return new Error(`${provider} could not serve that model (${status} ${raw || "not found"}).`);
+  }
+  return new Error(`${provider} request failed (${status})${raw ? ` — ${raw}` : ""}`);
+}
+
 async function callOpenRouter(
   model: string,
   messages: ORMessage[],
   opts: { maxTokens?: number; temperature?: number } = {},
 ): Promise<string> {
-  const apiKey = process.env.OPENROUTER_API_KEY;
+  const apiKey = normalizeKey(process.env.OPENROUTER_API_KEY);
   if (!apiKey) {
     throw new Error(
       "OPENROUTER_API_KEY is not set. Add your OpenRouter key in the project's Keys panel, then try again.",
@@ -175,20 +201,37 @@ async function callOpenRouter(
     }),
   });
 
-  const data = (await res.json().catch(() => null)) as
-    | {
-        choices?: { message?: { content?: string } }[];
-        error?: { message?: string };
-      }
-    | null;
+  const data = (await res.json().catch(() => null)) as ORResponse | null;
 
-  if (!res.ok || !data) {
-    throw new Error(
-      data?.error?.message ?? "OpenRouter request failed (" + res.status + ")",
-    );
+  if (!res.ok || !data) throw providerError("OpenRouter", res.status, data);
+  const choice = data.choices?.[0];
+  const content = choice?.message?.content;
+  if (!content) {
+    // Reasoning models can spend the whole budget on reasoning and return an
+    // empty message. Retry once with a bigger budget before failing.
+    if (choice?.message?.reasoning || choice?.finish_reason === "length") {
+      const retry = await fetch(OPENROUTER_URL, {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + apiKey,
+          "Content-Type": "application/json",
+          "HTTP-Referer": "https://novanexus.ai",
+          "X-Title": "NovaNexus V2.27",
+        },
+        body: JSON.stringify({
+          model,
+          messages,
+          max_tokens: Math.max(2048, (opts.maxTokens ?? 2048) * 2),
+          temperature: opts.temperature ?? 0.7,
+        }),
+      });
+      const retryData = (await retry.json().catch(() => null)) as ORResponse | null;
+      if (!retry.ok || !retryData) throw providerError("OpenRouter", retry.status, retryData);
+      const retryContent = retryData.choices?.[0]?.message?.content;
+      if (retryContent) return retryContent;
+    }
+    throw new Error("The model returned no text (it may have spent the whole budget on reasoning). Try again or pick another model.");
   }
-  const content = data.choices?.[0]?.message?.content;
-  if (!content) throw new Error("Model returned an empty response.");
   return content;
 }
 
@@ -204,7 +247,7 @@ async function callRequesty(
   messages: ORMessage[],
   opts: { maxTokens?: number; temperature?: number } = {},
 ): Promise<string> {
-  const apiKey = process.env.REQUESTY_API_KEY;
+  const apiKey = normalizeKey(process.env.REQUESTY_API_KEY);
   if (!apiKey) {
     throw new Error(
       "REQUESTY_API_KEY is not set. Add your Requesty key in the project's Keys panel.",
@@ -232,11 +275,7 @@ async function callRequesty(
       }
     | null;
 
-  if (!res.ok || !data) {
-    throw new Error(
-      data?.error?.message ?? "Requesty request failed (" + res.status + ")",
-    );
-  }
+  if (!res.ok || !data) throw providerError("Requesty", res.status, data as ORResponse);
   const content = data.choices?.[0]?.message?.content;
   if (!content) throw new Error("Requesty returned an empty response.");
   return content;
@@ -255,7 +294,7 @@ async function callNvidia(
   messages: ORMessage[],
   opts: { maxTokens?: number; temperature?: number } = {},
 ): Promise<string> {
-  const apiKey = process.env.NVIDIA_API_KEY ?? process.env.NVIDA_API_KEY;
+  const apiKey = normalizeKey(process.env.NVIDIA_API_KEY ?? process.env.NVIDA_API_KEY);
   if (!apiKey) {
     throw new Error(
       "NVIDIA_API_KEY is not set. Add your NVIDIA NIM key in the project's Keys panel.",
@@ -286,9 +325,7 @@ async function callNvidia(
     | null;
 
   if (!res.ok || !data) {
-    const detail = data?.error?.message ??
-      (data?.detail ? JSON.stringify(data.detail).slice(0, 200) : null);
-    throw new Error(detail ?? "NVIDIA request failed (" + res.status + ")");
+    throw providerError("NVIDIA NIM", res.status, (data as ORResponse) ?? null);
   }
   const content = data.choices?.[0]?.message?.content;
   if (!content) throw new Error("NVIDIA returned an empty response.");
