@@ -62,6 +62,9 @@ function buildMessages(
       role: "system",
       content:
         SYSTEM_BASE +
+        "\n\nCurrent date and time (UTC): " +
+        new Date().toUTCString() +
+        ". This is authoritative: use it for anything date- or time-relative and never state a different date as today." +
         "\n\n" +
         CAPABILITY_INSTRUCTIONS[capability] +
         (memory ? "\n\n" + memory : ""),

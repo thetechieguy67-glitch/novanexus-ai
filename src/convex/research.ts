@@ -238,7 +238,10 @@ export const run = action({
           content:
             "You are a rigorous research analyst. Write a structured report in Markdown using ONLY the numbered sources provided. " +
             "Cite every claim with [n]. Structure: # Title, ## Executive summary (5 bullets), ## Key findings, ## Analysis, ## Open questions, ## Sources. " +
-            "If the sources do not cover something, say so explicitly instead of inventing it.",
+            "If the sources do not cover something, say so explicitly instead of inventing it. " +
+            "Current date (UTC): " +
+            new Date().toUTCString() +
+            " — use it for any date framing; never assume a different date.",
         },
         { role: "user", content: "Topic: " + topic + "\n\nSOURCES:\n" + context },
       ]);

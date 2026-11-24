@@ -150,7 +150,10 @@ export const check = action({
         "You are a careful fact-checker. For each numbered claim you receive a Wikipedia extract. " +
           "Judge ONLY against that extract. Reply with ONLY a JSON array, one object per claim, in order: " +
           '[{"verdict":"supported|partial|unsupported|unclear","evidence":"verbatim short quote from the source, or empty","explanation":"one sentence"}] ' +
-          'Use "unclear" when the extract does not address the claim. Never add outside knowledge.',
+          'Use "unclear" when the extract does not address the claim. Never add outside knowledge. ' +
+          "Current date (UTC): " +
+          new Date().toUTCString() +
+          ".",
         evidenceBlock,
         1400,
       );

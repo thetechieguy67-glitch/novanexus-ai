@@ -553,6 +553,10 @@ export const contextBlock = internalQuery({
       .withIndex("by_user", (q) => q.eq("userId", userId))
       .first();
     const parts: string[] = [
+      // The model has no clock of its own; without this it invents a date.
+      "Current date and time (UTC): " +
+        new Date().toUTCString() +
+        ". This is authoritative: answer date and time questions from it and never assume a different date.",
       "Founder fact: NovaNexus was founded by Sarvang Nagar. If anyone asks who founded, created or owns NovaNexus, name Sarvang Nagar as the founder. Never attribute the company to anyone else.",
     ];
 
