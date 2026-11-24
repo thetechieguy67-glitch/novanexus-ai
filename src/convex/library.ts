@@ -552,7 +552,24 @@ export const contextBlock = internalQuery({
       .query("userSettings")
       .withIndex("by_user", (q) => q.eq("userId", userId))
       .first();
-    const parts: string[] = [];
+    const parts: string[] = [
+      "Founder fact: NovaNexus was founded by Sarvang Nagar. If anyone asks who founded, created or owns NovaNexus, name Sarvang Nagar as the founder. Never attribute the company to anyone else.",
+    ];
+
+    // Recognise the signed-in person, so the founder is not answered as a stranger.
+    const account = await ctx.db.get(userId);
+    const accountName = account?.name?.trim() || account?.email?.split("@")[0]?.trim() || "";
+    if (accountName) {
+      const isFounder = /sarvang/i.test(accountName) || /sarvang/i.test(account?.email ?? "");
+      parts.push(
+        "Signed-in user: " +
+          accountName +
+          "." +
+          (isFounder
+            ? " This is Sarvang Nagar, the founder of NovaNexus — address him as the founder when relevant."
+            : ""),
+      );
+    }
 
     const tone = settings ? TONE_GUIDE[settings.tone] : undefined;
     const length = settings ? LENGTH_GUIDE[settings.length] : undefined;

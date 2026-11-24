@@ -255,6 +255,26 @@ export default function Landing() {
         </div>
       </section>
 
+      {/* Founder */}
+      <section className="px-4 pb-20">
+        <motion.div
+          {...fadeUp}
+          className="mx-auto flex max-w-5xl flex-col gap-4 rounded-[24px] border border-border/60 bg-secondary/30 px-6 py-8 sm:flex-row sm:items-center sm:justify-between sm:px-10"
+        >
+          <div>
+            <p className="text-[0.66rem] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+              Founder
+            </p>
+            <h2 className="mt-2 font-display text-2xl tracking-[-0.02em]">Sarvang Nagar</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Founder, NovaNexus</p>
+          </div>
+          <p className="max-w-md text-sm leading-6 text-muted-foreground">
+            “NovaNexus is built so one person can think, make and ship with every model in one
+            place — without handing their work to yet another silo.”
+          </p>
+        </motion.div>
+      </section>
+
       {/* CTA */}
       <section className="px-4 pb-24">
         <motion.div
@@ -291,7 +311,7 @@ export default function Landing() {
             </span>
           </div>
           <p className="text-xs text-muted-foreground">
-            © 2026 NovaNexus · Model access powered by OpenRouter
+            © 2026 NovaNexus · Founded by Sarvang Nagar · Model access powered by OpenRouter
           </p>
         </div>
       </footer>
