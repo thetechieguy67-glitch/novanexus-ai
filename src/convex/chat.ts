@@ -51,20 +51,54 @@ interface ORMessage {
   content: string | ORContentPart[];
 }
 
+/**
+ * The model has no clock. Render the real one at request time, in the user's
+ * own zone when the client tells us which zone that is.
+ */
+function clockLine(timeZone?: string): string {
+  const now = new Date();
+  let local = "";
+  if (timeZone) {
+    try {
+      local = new Intl.DateTimeFormat("en-GB", {
+        timeZone,
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        timeZoneName: "short",
+      }).format(now);
+    } catch {
+      local = "";
+    }
+  }
+  return (
+    "Current date and time — read live at this request: " +
+    (local || now.toUTCString()) +
+    (local ? " (" + timeZone + ")" : " (UTC)") +
+    ". UTC now is " +
+    now.toUTCString() +
+    ". Always answer date/time questions from this, use the user's local clock, and never assume another date."
+  );
+}
+
 function buildMessages(
   history: { role: string; content: string }[],
   capability: ModelCapability,
   imageDataUrl?: string,
   memory?: string,
+  timeZone?: string,
 ): ORMessage[] {
   const msgs: ORMessage[] = [
     {
       role: "system",
       content:
         SYSTEM_BASE +
-        "\n\nCurrent date and time (UTC): " +
-        new Date().toUTCString() +
-        ". This is authoritative: use it for anything date- or time-relative and never state a different date as today." +
+        "\n\n" +
+        clockLine(timeZone) +
         "\n\n" +
         CAPABILITY_INSTRUCTIONS[capability] +
         (memory ? "\n\n" + memory : ""),
@@ -347,6 +381,7 @@ export const send = action({
     capability: v.string(),
     imageDataUrl: v.optional(v.string()),
     resendOnly: v.optional(v.boolean()),
+    timeZone: v.optional(v.string()),
   },
   handler: async (ctx, args): Promise<void> => {
     const resend = args.resendOnly === true;
@@ -418,7 +453,13 @@ export const send = action({
       const memory = await ctx
         .runQuery(internal.library.contextBlock, { userId })
         .catch(() => "");
-      const orMessages = buildMessages(history, capability, args.imageDataUrl, memory);
+      const orMessages = buildMessages(
+        history,
+        capability,
+        args.imageDataUrl,
+        memory,
+        args.timeZone,
+      );
       const orOpts = {
         maxTokens: model?.maxTokens ?? 2048,
         temperature: model?.temperature ?? 0.7,

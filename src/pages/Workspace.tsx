@@ -106,6 +106,29 @@ function deriveCapability(
     : model.capabilities[0];
 }
 
+const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+/** Live local clock: the same value the model is told, so they can't disagree. */
+function LiveClock() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  return (
+    <span
+      className="hidden h-6 items-center rounded-full border border-border/70 px-2.5 font-mono text-[10px] tabular-nums text-muted-foreground min-[900px]:inline-flex"
+      title={"Local time · " + TIME_ZONE}
+    >
+      {now.toLocaleTimeString(undefined, {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+      })}
+    </span>
+  );
+}
+
 export default function Workspace() {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
@@ -227,6 +250,7 @@ export default function Workspace() {
           message: text,
           modelSlug,
           capability,
+          timeZone: TIME_ZONE,
         });
       }
     } catch (err) {
@@ -277,6 +301,7 @@ export default function Workspace() {
           modelSlug,
           capability: cap,
           resendOnly: true,
+          timeZone: TIME_ZONE,
         });
       }
     } catch (err) {
@@ -524,7 +549,8 @@ export default function Workspace() {
             <Sparkles className="size-3.5 text-primary" />
             AI OS
           </Button>
-                      <Badge
+                      <LiveClock />
+          <Badge
             variant="secondary"
             className="hidden h-6 rounded-full border border-border/70 px-2.5 text-[10px] font-medium tracking-[0.06em] text-muted-foreground lg:flex"
           >
