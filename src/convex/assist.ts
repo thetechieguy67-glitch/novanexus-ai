@@ -18,6 +18,46 @@ const REQUESTY_URL = "https://router.requesty.ai/v1/chat/completions";
 const NVIDIA_URL = "https://integrate.api.nvidia.com/v1/chat/completions";
 const NIM_PREFIX = "nim/";
 
+// Hard ceiling per gateway attempt: long enough for a full document, short
+// enough that a dead provider can't hang the page.
+const REQUEST_TIMEOUT_MS = 90_000;
+
+const HEADERS = (key: string) => ({
+  Authorization: "Bearer " + key,
+  "Content-Type": "application/json",
+  "HTTP-Referer": "https://novanexus.ai",
+  "X-Title": "NovaNexus OS",
+});
+
+/** Time-boxed POST: the wait is capped and a timeout is a readable error. */
+async function postJSON(
+  url: string,
+  headers: Record<string, string>,
+  body: unknown,
+  label: string,
+): Promise<Response> {
+  try {
+    return await fetch(url, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+  } catch (err) {
+    if (
+      err instanceof Error &&
+      (err.name === "TimeoutError" || err.name === "AbortError")
+    ) {
+      throw new Error(
+        `${label} did not answer within ${REQUEST_TIMEOUT_MS / 1000}s. That provider is slow right now — try again, or pick a faster model.`,
+      );
+    }
+    throw new Error(
+      `${label} request failed: ${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
+}
+
 interface Msg {
   role: string;
   content: string;
@@ -47,19 +87,23 @@ async function callOpenRouter(
   messages: Msg[],
   maxTokens: number,
   temperature: number,
+  effort: string,
 ): Promise<string> {
   const key = process.env.OPENROUTER_API_KEY;
   if (!key) throw new Error("OPENROUTER_API_KEY is not set.");
-  const res = await fetch(OPENROUTER_URL, {
-    method: "POST",
-    headers: {
-      Authorization: "Bearer " + key,
-      "Content-Type": "application/json",
-      "HTTP-Referer": "https://novanexus.ai",
-      "X-Title": "NovaNexus OS",
+  const res = await postJSON(
+    OPENROUTER_URL,
+    HEADERS(key),
+    {
+      model,
+      messages,
+      max_tokens: maxTokens,
+      temperature,
+      // Reasoning tokens are pure wait time for the user; keep them short.
+      reasoning: { effort },
     },
-    body: JSON.stringify({ model, messages, max_tokens: maxTokens, temperature }),
-  });
+    "OpenRouter",
+  );
   const data = (await res.json().catch(() => null)) as
     | {
         choices?: { message?: { content?: string | null; reasoning?: string | null } }[];
@@ -71,21 +115,18 @@ async function callOpenRouter(
   if (c) return c;
   if (needsMoreRoom(data)) {
     // Retry once with room for both the thinking and the actual answer.
-    const retry = await fetch(OPENROUTER_URL, {
-      method: "POST",
-      headers: {
-        Authorization: "Bearer " + key,
-        "Content-Type": "application/json",
-        "HTTP-Referer": "https://novanexus.ai",
-        "X-Title": "NovaNexus OS",
-      },
-      body: JSON.stringify({
+    const retry = await postJSON(
+      OPENROUTER_URL,
+      HEADERS(key),
+      {
         model,
         messages,
         max_tokens: Math.min(Math.max(maxTokens * 2, 4096), 16000),
         temperature,
-      }),
-    });
+        reasoning: { effort },
+      },
+      "OpenRouter",
+    );
     const retryData = (await retry.json().catch(() => null)) as {
       choices?: { message?: { content?: string | null } }[];
       error?: { message?: string };
@@ -108,11 +149,12 @@ async function callRequesty(
 ): Promise<string> {
   const key = process.env.REQUESTY_API_KEY;
   if (!key) throw new Error("REQUESTY_API_KEY is not set.");
-  const res = await fetch(REQUESTY_URL, {
-    method: "POST",
-    headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
-    body: JSON.stringify({ model, messages, max_tokens: maxTokens, temperature }),
-  });
+  const res = await postJSON(
+    REQUESTY_URL,
+    { Authorization: "Bearer " + key, "Content-Type": "application/json" },
+    { model, messages, max_tokens: maxTokens, temperature },
+    "Requesty",
+  );
   const data = (await res.json().catch(() => null)) as
     | { choices?: { message?: { content?: string } }[]; error?: { message?: string } }
     | null;
@@ -130,15 +172,16 @@ async function callNvidia(
 ): Promise<string> {
   const key = process.env.NVIDIA_API_KEY ?? process.env.NVIDA_API_KEY;
   if (!key) throw new Error("NVIDIA_API_KEY is not set.");
-  const res = await fetch(NVIDIA_URL, {
-    method: "POST",
-    headers: {
+  const res = await postJSON(
+    NVIDIA_URL,
+    {
       Authorization: "Bearer " + key,
       "Content-Type": "application/json",
       Accept: "application/json",
     },
-    body: JSON.stringify({ model, messages, max_tokens: maxTokens, temperature }),
-  });
+    { model, messages, max_tokens: maxTokens, temperature },
+    "NVIDIA NIM",
+  );
   const data = (await res.json().catch(() => null)) as
     | { choices?: { message?: { content?: string } }[]; detail?: unknown }
     | null;
@@ -156,6 +199,8 @@ export const ask = action({
     maxTokens: v.optional(v.number()),
     temperature: v.optional(v.number()),
     useMemory: v.optional(v.boolean()),
+    /** "low" (default) answers faster; raise it for heavy reasoning tasks. */
+    effort: v.optional(v.union(v.literal("low"), v.literal("medium"), v.literal("high"))),
   },
   handler: async (ctx, args): Promise<string> => {
     const userId = await getAuthUserId(ctx);
@@ -182,8 +227,9 @@ export const ask = action({
       if (slug.startsWith(NIM_PREFIX)) {
         return await callNvidia(slug.slice(NIM_PREFIX.length), messages, maxTokens, temperature);
       }
+      const effort = args.effort ?? "low";
       try {
-        return await callOpenRouter(slug, messages, maxTokens, temperature);
+        return await callOpenRouter(slug, messages, maxTokens, temperature, effort);
       } catch (orErr) {
         try {
           return await callRequesty(slug, messages, maxTokens, temperature);

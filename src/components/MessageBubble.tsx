@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Markdown } from "@/components/Markdown";
@@ -33,6 +33,26 @@ export interface ChatMessage {
   pending?: boolean;
   feedback?: "up" | "down";
   _creationTime: number;
+}
+
+/** Seconds spent waiting, so a slow provider never looks like a frozen app. */
+function Elapsed({ since }: { since: number }) {
+  const [secs, setSecs] = useState(() => Math.max(0, Math.round((Date.now() - since) / 1000)));
+  useEffect(() => {
+    const id = setInterval(
+      () => setSecs(Math.max(0, Math.round((Date.now() - since) / 1000))),
+      1000,
+    );
+    return () => clearInterval(id);
+  }, [since]);
+  return (
+    <span
+      className="ml-auto font-mono text-[10px] tabular-nums text-muted-foreground/80"
+      title="Waiting on the model"
+    >
+      {secs}s
+    </span>
+  );
 }
 
 export interface ClaimCheck {
@@ -186,6 +206,7 @@ export function MessageBubble({
                 {capMeta ? `${capMeta.label} · ` : ""}
                 {model ? model.name : "NovaNexus"} is thinking…
               </span>
+              <Elapsed since={message._creationTime} />
             </div>
           ) : (
             <Markdown content={bodyContent} />

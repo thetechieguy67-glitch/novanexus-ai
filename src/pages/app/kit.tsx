@@ -1,6 +1,28 @@
+import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { Loader2 } from "lucide-react";
 import { motion } from "framer-motion";
+
+/**
+ * Live seconds for any button that is waiting on a model. A spinner alone looks
+ * broken after ten seconds; a counter proves the app is still working.
+ */
+function useElapsedSeconds(active: boolean) {
+  const [secs, setSecs] = useState(0);
+  useEffect(() => {
+    if (!active) {
+      setSecs(0);
+      return;
+    }
+    const started = Date.now();
+    const id = setInterval(
+      () => setSecs(Math.max(1, Math.round((Date.now() - started) / 1000))),
+      1000,
+    );
+    return () => clearInterval(id);
+  }, [active]);
+  return secs;
+}
 
 export function PageHeader({
   eyebrow,
@@ -87,6 +109,7 @@ export function NeonButton({
   variant?: "primary" | "ghost";
   className?: string;
 }) {
+  const secs = useElapsedSeconds(!!loading);
   return (
     <motion.button
       whileTap={{ scale: 0.985 }}
@@ -103,6 +126,11 @@ export function NeonButton({
     >
       {loading && <Loader2 className="size-3.5 animate-spin" />}
       {children}
+      {loading && secs >= 3 && (
+        <span className="font-mono text-[10px] tabular-nums opacity-75">
+          {secs}s
+        </span>
+      )}
     </motion.button>
   );
 }

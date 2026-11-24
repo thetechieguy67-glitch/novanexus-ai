@@ -211,6 +211,39 @@ function providerError(provider: string, status: number, data: ORResponse | null
   return new Error(`${provider} request failed (${status})${raw ? ` — ${raw}` : ""}`);
 }
 
+// Speed budget: a provider that hasn't answered in this long is not going to
+// feel responsive, so we abort and let the fallback chain take over.
+const REQUEST_TIMEOUT_MS = 90_000;
+
+/** Every gateway call is time-boxed, and the failure names the real reason. */
+async function postJSON(
+  url: string,
+  headers: Record<string, string>,
+  body: unknown,
+  label: string,
+): Promise<Response> {
+  try {
+    return await fetch(url, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+  } catch (err) {
+    if (
+      err instanceof Error &&
+      (err.name === "TimeoutError" || err.name === "AbortError")
+    ) {
+      throw new Error(
+        `${label} did not answer within ${REQUEST_TIMEOUT_MS / 1000}s. That provider is slow right now — try again, or pick a faster model.`,
+      );
+    }
+    throw new Error(
+      `${label} request failed: ${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
+}
+
 async function callOpenRouter(
   model: string,
   messages: ORMessage[],
@@ -223,21 +256,25 @@ async function callOpenRouter(
     );
   }
 
-  const res = await fetch(OPENROUTER_URL, {
-    method: "POST",
-    headers: {
+  const res = await postJSON(
+    OPENROUTER_URL,
+    {
       Authorization: "Bearer " + apiKey,
       "Content-Type": "application/json",
       "HTTP-Referer": "https://novanexus.ai",
       "X-Title": "NovaNexus V2.27",
     },
-    body: JSON.stringify({
+    {
       model,
       messages,
       max_tokens: opts.maxTokens ?? 2048,
       temperature: opts.temperature ?? 0.7,
-    }),
-  });
+      // Keep thinking short: reasoning tokens are latency the user just waits
+      // through, and the hidden analysis rarely changes the answer.
+      reasoning: { effort: "low" },
+    },
+    "OpenRouter",
+  );
 
   const data = (await res.json().catch(() => null)) as ORResponse | null;
 
@@ -248,21 +285,23 @@ async function callOpenRouter(
     // Reasoning models can spend the whole budget on reasoning and return an
     // empty message. Retry once with a bigger budget before failing.
     if (choice?.message?.reasoning || choice?.finish_reason === "length") {
-      const retry = await fetch(OPENROUTER_URL, {
-        method: "POST",
-        headers: {
+      const retry = await postJSON(
+        OPENROUTER_URL,
+        {
           Authorization: "Bearer " + apiKey,
           "Content-Type": "application/json",
           "HTTP-Referer": "https://novanexus.ai",
           "X-Title": "NovaNexus V2.27",
         },
-        body: JSON.stringify({
+        {
           model,
           messages,
           max_tokens: Math.max(2048, (opts.maxTokens ?? 2048) * 2),
           temperature: opts.temperature ?? 0.7,
-        }),
-      });
+          reasoning: { effort: "low" },
+        },
+        "OpenRouter",
+      );
       const retryData = (await retry.json().catch(() => null)) as ORResponse | null;
       if (!retry.ok || !retryData) throw providerError("OpenRouter", retry.status, retryData);
       const retryContent = retryData.choices?.[0]?.message?.content;
@@ -292,19 +331,17 @@ async function callRequesty(
     );
   }
 
-  const res = await fetch(REQUESTY_URL, {
-    method: "POST",
-    headers: {
-      Authorization: "Bearer " + apiKey,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
+  const res = await postJSON(
+    REQUESTY_URL,
+    { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
+    {
       model,
       messages,
       max_tokens: opts.maxTokens ?? 2048,
       temperature: opts.temperature ?? 0.7,
-    }),
-  });
+    },
+    "Requesty",
+  );
 
   const data = (await res.json().catch(() => null)) as
     | {
@@ -342,20 +379,21 @@ async function callNvidia(
     );
   }
 
-  const res = await fetch(NVIDIA_CHAT_URL, {
-    method: "POST",
-    headers: {
+  const res = await postJSON(
+    NVIDIA_CHAT_URL,
+    {
       Authorization: "Bearer " + apiKey,
       "Content-Type": "application/json",
       Accept: "application/json",
     },
-    body: JSON.stringify({
+    {
       model,
       messages,
       max_tokens: opts.maxTokens ?? 2048,
       temperature: opts.temperature ?? 0.7,
-    }),
-  });
+    },
+    "NVIDIA NIM",
+  );
 
   const data = (await res.json().catch(() => null)) as
     | {

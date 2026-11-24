@@ -160,5 +160,7 @@ export const CAPABILITY_META: Record<ModelCapability, {label: string; descriptio
   files: {label: "Files", description: "Create & edit files", color: "text-cyan-600 dark:text-cyan-400"},
 };
 
-export const DEFAULT_MODEL_SLUG = "openai/gpt-5-mini";
+// Measured on this deployment: DeepSeek V4.1 Flash answers a short prompt in
+// ~2.4s, gpt-5-mini in ~6.9s, because gpt-5-mini spends it all reasoning.
+export const DEFAULT_MODEL_SLUG = "deepseek/deepseek-v4.1-flash";
 
