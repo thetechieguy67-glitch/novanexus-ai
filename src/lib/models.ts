@@ -128,7 +128,7 @@ export const MODEL_CATALOG: NovaModel[] = [
   M("nim/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning", "Nemotron 3 Nano Omni 30B", "NVIDIA NIM", "reasoning", ["text", "reasoning", "vision"], {provider: "nvidia", free: true, contextK: 128}),
   M("nim/nvidia/nemotron-3.5-lightning-30b-a3b", "Nemotron 3.5 Lightning 30B", "NVIDIA NIM", "text", ["text"], {provider: "nvidia", free: true, contextK: 128}),
   M("nim/nvidia/nemotron-3.5-bolt-e4b", "Nemotron 3.5 Bolt E4B", "NVIDIA NIM", "text", ["text"], {provider: "nvidia", free: true, contextK: 128}),
-  M("nim/deepseek-ai/deepseek-v4.1-flash", "DeepSeek V4.1 Flash (NIM)", "NVIDIA NIM", "text", ["text", "code"], {provider: "nvidia", free: true, contextK: 128}),
+  M("nim/moonshotai/kimi-k3.1-pro", "Kimi K3.1 Pro (NIM)", "NVIDIA NIM", "code", ["code", "text"], {provider: "nvidia", free: true, contextK: 128}),
   M("nim/meta/muse-glimmer-30b", "Muse Glimmer 30B", "NVIDIA NIM", "text", ["text"], {provider: "nvidia", free: true, contextK: 128}),
   M("nim/minimaxai/minimax-m3.1-flash", "MiniMax M3.1 Flash (NIM)", "NVIDIA NIM", "text", ["text"], {provider: "nvidia", free: true, contextK: 128}),
   M("nim/mistralai/mistral-large-4-1t-a52b", "Mistral Large 4 1T", "NVIDIA NIM", "text", ["text"], {provider: "nvidia", free: true, contextK: 128}),

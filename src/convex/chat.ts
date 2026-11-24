@@ -288,6 +288,9 @@ async function callRequesty(
 // ---------------------------------------------------------------------------
 const NVIDIA_CHAT_URL = "https://integrate.api.nvidia.com/v1/chat/completions";
 const NIM_PREFIX = "nim/";
+// Verified live against the configured NIM key; the old DeepSeek NIM slug hit
+// end-of-life on 2026-11-16 and returned HTTP 410.
+const NIM_FALLBACK_MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b";
 
 async function callNvidia(
   model: string,
@@ -417,6 +420,7 @@ export const send = action({
         temperature: model?.temperature ?? 0.7,
       };
       let reply: string;
+      let fallbackNote = "";
       if (args.modelSlug.startsWith(NIM_PREFIX)) {
         // NVIDIA-hosted model: this slug only exists on the NIM endpoint.
         reply = await callNvidia(
@@ -428,17 +432,39 @@ export const send = action({
         try {
           reply = await callOpenRouter(args.modelSlug, orMessages, orOpts);
         } catch (orErr) {
-          // Automatic fallback: try the Requesty gateway, but surface the
-          // original OpenRouter error if that fails too.
+          // Automatic fallback chain: Requesty first, then NVIDIA NIM for
+          // auth/credit failures on the primary gateway. A working provider
+          // beats an error bubble, as long as we name the model that answered.
           try {
             reply = await callRequesty(args.modelSlug, orMessages, orOpts);
           } catch {
-            throw orErr;
+            const nvKey = normalizeKey(
+              process.env.NVIDIA_API_KEY ?? process.env.NVIDA_API_KEY,
+            );
+            const authFailure =
+              orErr instanceof Error &&
+              /(\b401\b|\b402\b|rejected the API key|no credit|user not found)/i.test(
+                orErr.message,
+              );
+            if (!nvKey || !authFailure) throw orErr;
+            reply = await callNvidia(
+              NIM_FALLBACK_MODEL,
+              orMessages,
+              { ...orOpts, maxTokens: Math.max(1024, orOpts.maxTokens) },
+            );
+            fallbackNote =
+              "> **Fallback answer** — OpenRouter could not serve `" +
+              args.modelSlug +
+              "` (`" +
+              (orErr instanceof Error ? orErr.message : "auth failed").slice(0, 160) +
+              "`). This reply comes from `nim/" +
+              NIM_FALLBACK_MODEL +
+              "` on your NVIDIA key. Open **Settings → Provider health** to fix the primary key.\n\n";
           }
         }
       }
 
-      let finalContent = reply;
+      let finalContent = fallbackNote + reply;
       let artifactName: string | undefined;
       let artifactLanguage: string | undefined;
       let savedFileId: string | undefined;
